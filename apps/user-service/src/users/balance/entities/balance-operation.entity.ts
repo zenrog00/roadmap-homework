@@ -9,7 +9,7 @@ import {
   PrimaryColumn,
 } from 'typeorm';
 import { User } from 'apps/user-service/src/users/entities';
-import type { BalanceOperationType } from '../types';
+import type { BalanceOperation as BalanceOperationType } from '../types';
 
 @Entity({ name: 'balance_operations' })
 @Check(`"operationType" in ('deposit', 'withdrawal', 'transfer')`)

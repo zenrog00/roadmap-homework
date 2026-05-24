@@ -22,7 +22,8 @@
     "strictBindCallApply": false,
     "noFallthroughCasesInSwitch": false,
     "paths": {
-      "src/*": ["apps/user-service/src/*"]
+      "apps/user-service/src/*": ["apps/user-service/src/*"],
+      "apps/notification-service/src/*": ["apps/notification-service/src/*"]
     }
   },
   "include": [
