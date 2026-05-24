@@ -22,7 +22,7 @@
     "strictBindCallApply": false,
     "noFallthroughCasesInSwitch": false,
     "paths": {
-      "src/*": ["apps/roadmap-homework/src/*"]
+      "src/*": ["apps/user-service/src/*"]
     }
   },
   "include": [
