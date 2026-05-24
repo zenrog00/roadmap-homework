@@ -64,7 +64,9 @@ export class FileStorageModule {
           ): Promise<MulterOptions> => {
             if (options.driver !== declaredDriver) {
               throw new Error(
-                `File storage namespace "${namespace}" uses driver "${options.driver}", but multer was configured for "${declaredDriver}"`,
+                // String(declaredDrived) is used to prevent eslint error
+                // due to using never in string template literal
+                `File storage namespace "${namespace}" uses driver "${options.driver}", but multer was configured for "${String(declaredDriver)}"`,
               );
             }
 
