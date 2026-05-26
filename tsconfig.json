@@ -22,8 +22,18 @@
     "strictBindCallApply": false,
     "noFallthroughCasesInSwitch": false,
     "paths": {
-      "apps/user-service/src/*": ["apps/user-service/src/*"],
-      "apps/notification-service/src/*": ["apps/notification-service/src/*"]
+      "@app/env": [
+        "libs/env/src"
+      ],
+      "@app/env/*": [
+        "libs/env/src/*"
+      ],
+      "apps/notification-service/src/*": [
+        "apps/notification-service/src/*"
+      ],
+      "apps/user-service/src/*": [
+        "apps/user-service/src/*"
+      ]
     }
   },
   "include": [

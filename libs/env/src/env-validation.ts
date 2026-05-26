@@ -1,8 +1,10 @@
-import { plainToInstance } from 'class-transformer';
-import { EnvironmentVariables } from './environment-variables';
+import { ClassConstructor, plainToInstance } from 'class-transformer';
 import { validateSync } from 'class-validator';
 
-export function validate(config: Record<string, unknown>) {
+export function validateEnv<T extends object>(
+  config: Record<string, unknown>,
+  EnvironmentVariables: ClassConstructor<T>,
+) {
   const validatedConfig = plainToInstance(EnvironmentVariables, config, {
     enableImplicitConversion: true,
   });

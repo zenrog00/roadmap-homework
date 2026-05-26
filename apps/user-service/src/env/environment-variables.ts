@@ -7,8 +7,9 @@ import {
   IsOptional,
 } from 'class-validator';
 import { StringValue } from 'ms';
+import { SharedEnvironmentVariables } from '@app/env';
 
-export class EnvironmentVariables {
+export class EnvironmentVariables extends SharedEnvironmentVariables {
   @IsOptional()
   @IsNumber()
   @Min(0)
@@ -32,9 +33,6 @@ export class EnvironmentVariables {
 
   @IsNotEmpty()
   POSTGRES_DB: string;
-
-  @IsNotEmpty()
-  JWT_SECRET: string;
 
   ACCESS_TOKEN_EXPIRES_IN: StringValue = '300m';
   REFRESH_TOKEN_EXPIRES_IN: StringValue = '30d';

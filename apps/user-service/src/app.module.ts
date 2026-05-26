@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
-import { validate } from './env';
+import { EnvironmentVariables } from './env';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { TypeOrmConfigService } from './database/typeorm-config-service';
 import { AuthModule, AuthModuleOptionsFactory } from './auth';
@@ -13,10 +13,14 @@ import { CacheModule } from '@nestjs/cache-manager';
 import { CacheConfigService } from './cache';
 import { BullMqConfigService } from './job-queue/bullmq-config.service';
 import { BullModule } from '@nestjs/bullmq';
+import { validateEnv } from '@app/env';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true, validate }),
+    ConfigModule.forRoot({
+      isGlobal: true,
+      validate: (config) => validateEnv(config, EnvironmentVariables),
+    }),
     TypeOrmModule.forRootAsync({
       useClass: TypeOrmConfigService,
       // eslint-disable-next-line @typescript-eslint/require-await
