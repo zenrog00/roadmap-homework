@@ -15,7 +15,8 @@ import type { AuthModuleOptions } from './auth.module-options';
 import { UserDto } from 'apps/user-service/src/users/dtos';
 import { LocalAuthGuard } from './guards';
 import { Fingerprint, User } from 'apps/user-service/src/common/decorators';
-import { ApiAuthResponse, Public, RefreshTokenCookie } from './decorators';
+import { ApiAuthResponse, RefreshTokenCookie } from './decorators';
+import { Public } from '@app/auth/decorators';
 import { AuthResponseDto } from './dtos';
 import {
   ApiBasicAuth,

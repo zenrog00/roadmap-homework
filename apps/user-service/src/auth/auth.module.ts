@@ -9,7 +9,7 @@ import { LocalStrategy } from './strategies';
 import { JwtStrategy } from '@app/auth/strategies';
 import { RefreshSessionsService } from './refresh-sessions';
 import { APP_GUARD } from '@nestjs/core';
-import { JwtAuthGuard } from './guards';
+import { JwtAuthGuard } from '@app/auth/guards';
 import { RefreshSessionsRepository } from './refresh-sessions';
 import { JwtAuthModule } from '@app/auth/jwt';
 
