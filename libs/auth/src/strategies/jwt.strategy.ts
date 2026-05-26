@@ -1,9 +1,9 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
 import { ExtractJwt, Strategy } from 'passport-jwt';
-import { AUTH_MODULE_OPTIONS } from '../auth.module-definition';
-import type { AuthModuleOptions } from '../auth.module-options';
-import { AuthUser } from '../utils/types';
+import { AuthUser } from '../utils/types/auth-user';
+import { ConfigService } from '@nestjs/config';
+import { SharedEnvironmentVariables } from '@app/env';
 
 interface JwtStrategyPayload {
   sub: string;
@@ -12,13 +12,11 @@ interface JwtStrategyPayload {
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
-  constructor(
-    @Inject(AUTH_MODULE_OPTIONS) authModuleOptions: AuthModuleOptions,
-  ) {
+  constructor(configService: ConfigService<SharedEnvironmentVariables, true>) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
-      secretOrKey: authModuleOptions.jwtSecret,
+      secretOrKey: configService.get('JWT_SECRET', { infer: true }),
     });
   }
 
