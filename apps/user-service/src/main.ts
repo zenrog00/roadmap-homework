@@ -36,7 +36,7 @@ async function bootstrap() {
   });
 
   app.use(cookieParser());
-  await app.listen(process.env.APP_PORT ?? 3000);
+  await app.listen(process.env.USER_SERVICE_APP_PORT ?? 3000);
 }
 
 void bootstrap();
