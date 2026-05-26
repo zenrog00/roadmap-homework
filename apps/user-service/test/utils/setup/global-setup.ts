@@ -16,7 +16,7 @@ export default async function globalSetup() {
   process.env.POSTGRES_PORT = postgresContainer.getPort().toString();
   process.env.POSTGRES_USER = postgresContainer.getUsername();
   process.env.POSTGRES_PASSWORD = postgresContainer.getPassword();
-  process.env.POSTGRES_DB = postgresContainer.getPassword();
+  process.env.POSTGRES_DB = postgresContainer.getDatabase();
 
   const dataSource = new DataSource({
     type: 'postgres',
@@ -24,8 +24,8 @@ export default async function globalSetup() {
     port: Number(process.env.POSTGRES_PORT),
     username: process.env.POSTGRES_USER,
     password: process.env.POSTGRES_PASSWORD,
-    database: process.env.POSTGRES_DATABASE,
-    entities: ['src/**/*.entity.ts'],
+    database: process.env.POSTGRES_DB,
+    entities: ['apps/user-service/src/**/*.entity.ts'],
   });
 
   try {

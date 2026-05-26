@@ -1,0 +1,23 @@
+{
+  "moduleFileExtensions": ["js", "json", "ts"],
+  "rootDir": ".",
+  "testEnvironment": "node",
+  "testRegex": ".e2e-spec.ts$",
+  "transform": {
+    "^.+\\.(t|j)s$": [
+      "ts-jest",
+      {
+        "tsconfig": "<rootDir>/../../../tsconfig.json"
+      }
+    ]
+  },
+  "moduleNameMapper": {
+    "^apps/user-service/src/(.*)$": "<rootDir>/../src/$1",
+    "^@app/auth(|/.*)$": "<rootDir>/../../../libs/auth/src$1",
+    "^@app/env(|/.*)$": "<rootDir>/../../../libs/env/src$1",
+    "^file-type$": "<rootDir>/mocks/file-type.mock.ts"
+  },
+  "transformIgnorePatterns": ["/node_modules/(?!uuid)"],
+  "globalSetup": "<rootDir>/utils/setup/global-setup.ts",
+  "globalTeardown": "<rootDir>/utils/setup/global-teardown.ts"
+}
