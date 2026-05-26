@@ -6,15 +6,14 @@ import { UsersModule } from 'apps/user-service/src/users';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { RefreshSession } from './entities';
 import { LocalStrategy } from './strategies';
-import { JwtStrategy } from '@app/auth/strategies';
 import { RefreshSessionsService } from './refresh-sessions';
-import { APP_GUARD } from '@nestjs/core';
-import { JwtAuthGuard } from '@app/auth/guards';
 import { RefreshSessionsRepository } from './refresh-sessions';
 import { JwtAuthModule } from '@app/auth/jwt';
+import { AuthCoreModule } from '@app/auth';
 
 @Module({
   imports: [
+    AuthCoreModule,
     JwtAuthModule,
     TypeOrmModule.forFeature([RefreshSession]),
     UsersModule,
@@ -25,8 +24,6 @@ import { JwtAuthModule } from '@app/auth/jwt';
     RefreshSessionsService,
     RefreshSessionsRepository,
     LocalStrategy,
-    JwtStrategy,
-    { provide: APP_GUARD, useClass: JwtAuthGuard },
   ],
 })
 export class AuthModule extends ConfigurableAuthModule {}
