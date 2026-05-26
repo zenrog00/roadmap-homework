@@ -6,7 +6,6 @@ import {
   Max,
   IsOptional,
 } from 'class-validator';
-import { StringValue } from 'ms';
 import { SharedEnvironmentVariables } from '@app/env';
 
 export class EnvironmentVariables extends SharedEnvironmentVariables {
@@ -33,10 +32,6 @@ export class EnvironmentVariables extends SharedEnvironmentVariables {
 
   @IsNotEmpty()
   POSTGRES_DB: string;
-
-  ACCESS_TOKEN_EXPIRES_IN: StringValue = '300m';
-  REFRESH_TOKEN_EXPIRES_IN: StringValue = '30d';
-  MAX_USER_SESSIONS = 5;
 
   @IsNotEmpty()
   @IsUrl({ require_tld: false })

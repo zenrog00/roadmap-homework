@@ -13,6 +13,15 @@
   "monorepo": true,
   "root": "apps/user-service",
   "projects": {
+    "auth": {
+      "type": "library",
+      "root": "libs/auth",
+      "entryFile": "index",
+      "sourceRoot": "libs/auth/src",
+      "compilerOptions": {
+        "tsConfigPath": "libs/auth/tsconfig.lib.json"
+      }
+    },
     "env": {
       "type": "library",
       "root": "libs/env",

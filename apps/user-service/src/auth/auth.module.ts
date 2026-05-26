@@ -1,9 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
-import { JwtModule } from '@nestjs/jwt';
-import { EnvironmentVariables } from 'apps/user-service/src/env';
-import { ConfigService } from '@nestjs/config';
 import { ConfigurableAuthModule } from './auth.module-definition';
 import { UsersModule } from 'apps/user-service/src/users';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -13,22 +10,11 @@ import { RefreshSessionsService } from './refresh-sessions';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtAuthGuard } from './guards';
 import { RefreshSessionsRepository } from './refresh-sessions';
+import { JwtAuthModule } from '@app/auth/jwt';
 
 @Module({
   imports: [
-    JwtModule.registerAsync({
-      inject: [ConfigService],
-      useFactory: (
-        configService: ConfigService<EnvironmentVariables, true>,
-      ) => ({
-        secret: configService.get('JWT_SECRET', { infer: true }),
-        signOptions: {
-          expiresIn: configService.get('ACCESS_TOKEN_EXPIRES_IN', {
-            infer: true,
-          }),
-        },
-      }),
-    }),
+    JwtAuthModule,
     TypeOrmModule.forFeature([RefreshSession]),
     UsersModule,
   ],

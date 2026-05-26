@@ -24,10 +24,16 @@
     "start:prod:notification": "node dist/apps/notification-service/main",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\" --fix",
     "test": "jest",
+    "test:user": "jest --testPathPatterns=apps/user-service",
+    "test:notification": "jest --testPathPatterns=apps/notification-service",
     "test:watch": "jest --watch",
+    "test:watch:user": "jest --watch --testPathPatterns=apps/user-service",
     "test:cov": "jest --coverage",
+    "test:cov:user": "jest --coverage --testPathPatterns=apps/user-service",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
-    "test:e2e": "jest --config ./jest-e2e.json",
+    "test:e2e": "npm run test:e2e:user && npm run test:e2e:notification",
+    "test:e2e:user": "jest --config ./apps/user-service/test/jest-e2e.json",
+    "test:e2e:notification": "jest --config ./apps/notification-service/test/jest-e2e.json",
     "prepare": "husky"
   },
   "dependencies": {
@@ -120,6 +126,7 @@
       "<rootDir>/libs/"
     ],
     "moduleNameMapper": {
+      "^@app/auth(|/.*)$": "<rootDir>/libs/auth/src/$1",
       "^@app/env(|/.*)$": "<rootDir>/libs/env/src/$1"
     }
   },
