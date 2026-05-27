@@ -23,8 +23,19 @@ export class NotificationsGateway
   }
 
   async handleConnection(client: AuthSocket) {
-    const clientId = client.data.user.id;
-    const room = `user:${clientId}`;
+    const userId = client.data.user.id;
+    const room = this.getRoomName(userId);
     await client.join(room);
+    console.log('connect', room);
+  }
+
+  testNotification(userId: string) {
+    const room = this.getRoomName(userId);
+    this.server.to(room).emit('test', 'Hi!');
+    console.log('sent', room);
+  }
+
+  private getRoomName(userId: string) {
+    return `user:${userId}`;
   }
 }
