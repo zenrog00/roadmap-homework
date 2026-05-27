@@ -6,7 +6,8 @@ import {
   Post,
   ValidationPipe,
 } from '@nestjs/common';
-import { IdempotencyKey, User } from 'apps/user-service/src/common/decorators';
+import { IdempotencyKey } from 'apps/user-service/src/common/decorators';
+import { User } from '@app/auth/decorators';
 import { BalanceOperationDto, BalanceTransferDto } from './dtos';
 import { BalanceService } from './balance.service';
 

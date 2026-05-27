@@ -10,7 +10,7 @@ import {
   ValidationPipe,
 } from '@nestjs/common';
 import { UsersService } from './users.service';
-import { User } from 'apps/user-service/src/common/decorators';
+import { User } from '@app/auth/decorators';
 import {
   GetMostActiveUsersQueryDto,
   GetUsersQueryDto,

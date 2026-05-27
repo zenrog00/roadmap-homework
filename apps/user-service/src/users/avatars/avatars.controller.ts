@@ -21,7 +21,7 @@ import {
 import { FileUploadDto } from 'apps/user-service/src/common/dtos';
 import type { UploadedFileDto } from 'apps/user-service/src/file-storage';
 import { AvatarsService } from './avatars.service';
-import { User } from 'apps/user-service/src/common/decorators';
+import { User } from '@app/auth/decorators';
 import { AvatarsListResponseDto } from './dtos';
 
 @Controller('my/avatars')

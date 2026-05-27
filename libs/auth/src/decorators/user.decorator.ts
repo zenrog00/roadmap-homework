@@ -1,5 +1,5 @@
 import { createParamDecorator, ExecutionContext } from '@nestjs/common';
-import { AuthRequest } from 'apps/user-service/src/auth/utils/types';
+import { AuthRequest } from '@app/auth/utils/types';
 import { AuthUser } from '@app/auth/utils/types';
 
 export const User = createParamDecorator(

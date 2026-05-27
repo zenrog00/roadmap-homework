@@ -1,5 +1,5 @@
 import { Request } from 'express';
-import { AuthUser } from '@app/auth/utils/types';
+import { AuthUser } from './auth-user';
 
 export interface AuthRequest extends Request {
   user: AuthUser;
