@@ -1,17 +1,13 @@
 import { JwtService } from '@nestjs/jwt';
-import {
-  MiddlewareFunction,
-  MiddlewareSocket,
-  NextArg,
-  SocketHandshakeAuth,
-} from './utils/types';
+import { MiddlewareFunction, NextArg } from './utils/types';
 import { JwtPayload } from '@app/auth/strategies';
 import { UnathorizedError } from '../errors';
+import { AuthSocket, SocketHandshakeAuth } from '../utils/types';
 
 export function createJwtAuthMiddleware(
   jwtService: JwtService,
 ): MiddlewareFunction {
-  return (socket: MiddlewareSocket, next: NextArg) => {
+  return (socket: AuthSocket, next: NextArg) => {
     try {
       // token can come from auth.token io argument
       const auth = socket.handshake.auth as SocketHandshakeAuth | undefined;

@@ -9,7 +9,7 @@ export interface SocketData {
   user?: AuthUser;
 }
 
-export type MiddlewareSocket = Socket<
+export type AuthSocket = Socket<
   DefaultEventsMap,
   DefaultEventsMap,
   DefaultEventsMap,
