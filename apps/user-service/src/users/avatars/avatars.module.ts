@@ -5,7 +5,7 @@ import { FileStorageModule } from 'apps/user-service/src/file-storage';
 import { ConfigService } from '@nestjs/config';
 import { EnvironmentVariables } from 'apps/user-service/src/env';
 import { v7 as uuidv7 } from 'uuid';
-import { AuthRequest } from 'apps/user-service/src/auth/utils/types';
+import { AuthRequest } from '@app/auth/utils/types';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { Avatar, UserAvatar } from './entities';
 import { AvatarsRepository, UserAvatarsRepository } from './repositories';
