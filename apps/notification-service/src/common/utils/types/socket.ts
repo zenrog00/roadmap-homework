@@ -6,7 +6,7 @@ export interface SocketHandshakeAuth {
 }
 
 export interface SocketData {
-  user?: AuthUser;
+  user: AuthUser;
 }
 
 export type AuthSocket = Socket<
