@@ -5,7 +5,7 @@ import { AuthUser } from '../utils/types/auth-user';
 import { ConfigService } from '@nestjs/config';
 import { SharedEnvironmentVariables } from '@app/env';
 
-interface JwtStrategyPayload {
+export interface JwtPayload {
   sub: string;
   username: string;
 }
@@ -20,7 +20,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  validate(payload: JwtStrategyPayload): AuthUser {
+  validate(payload: JwtPayload): AuthUser {
     return { id: payload.sub, username: payload.username };
   }
 }

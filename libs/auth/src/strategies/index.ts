@@ -1,1 +1,1 @@
-export { JwtStrategy } from './jwt.strategy';
+export { JwtStrategy, type JwtPayload } from './jwt.strategy';
