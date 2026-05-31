@@ -53,6 +53,7 @@ services:
 
   kafka:
     image: confluentinc/cp-kafka:7.4.0
+    restart: always
     container_name: roadmap-homework-kafka
     hostname: kafka
     ports:
