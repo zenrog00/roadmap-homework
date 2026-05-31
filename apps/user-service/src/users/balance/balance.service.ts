@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  InternalServerErrorException,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
@@ -15,6 +16,7 @@ import { BalanceRepository, BalanceOperationsRepository } from './repositories';
 import { UsersService } from '../users.service';
 import { Transactional } from 'typeorm-transactional';
 import { BalanceResponseDto } from './dtos';
+import { isDatabaseError, PostgresErrorCode } from '../../database/utils';
 
 @Injectable()
 export class BalanceService {
@@ -228,7 +230,28 @@ export class BalanceService {
   private async saveSuccessfulOperation(
     operation: SaveSuccessfulOperationInput,
   ) {
-    await this.balanceOperationsRepository.save(operation);
+    try {
+      await this.balanceOperationsRepository.save(operation);
+    } catch (err) {
+      if (
+        isDatabaseError(err) &&
+        err.code === PostgresErrorCode.UniqueViolation
+      ) {
+        // (userId, idempotencyKey) unique violation prevented in this.acquireIdempotencyLock
+        // so we can safely assume that operationId unique violated
+        this.logger.error(
+          `Duplicate operationId while saving balance operation`,
+        );
+        throw new InternalServerErrorException();
+      }
+      const message = err instanceof Error ? err.message : 'Unknown error';
+      throw new Error(
+        `Unhandled error when saving balance operation: ${message}`,
+        {
+          cause: err,
+        },
+      );
+    }
   }
 
   // preventing cases when first amount is 12 and second is 12.00

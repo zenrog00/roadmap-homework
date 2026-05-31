@@ -59,7 +59,7 @@ export class BalanceOperation {
   @CreateDateColumn({ type: 'timestamp with time zone' })
   createdAt: Date;
 
-  @Column('uuid')
+  @Column('uuid', { unique: true })
   operationId: string;
 
   @Column('uuid', {
