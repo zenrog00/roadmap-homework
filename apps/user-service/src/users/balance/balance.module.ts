@@ -6,9 +6,14 @@ import { BalanceOperation } from './entities';
 import { BalanceController } from './balance.controller';
 import { BalanceService } from './balance.service';
 import { BalanceRepository, BalanceOperationsRepository } from './repositories';
+import { BalanceEventsModule } from './events';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([User, BalanceOperation]), UsersModule],
+  imports: [
+    TypeOrmModule.forFeature([User, BalanceOperation]),
+    UsersModule,
+    BalanceEventsModule,
+  ],
   controllers: [BalanceController],
   providers: [BalanceService, BalanceRepository, BalanceOperationsRepository],
   exports: [BalanceService, BalanceRepository, BalanceOperationsRepository],
