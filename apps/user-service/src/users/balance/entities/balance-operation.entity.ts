@@ -58,4 +58,12 @@ export class BalanceOperation {
   @Index()
   @CreateDateColumn({ type: 'timestamp with time zone' })
   createdAt: Date;
+
+  @Column('uuid')
+  operationId: string;
+
+  @Column('uuid', {
+    nullable: true,
+  })
+  transferId: string;
 }

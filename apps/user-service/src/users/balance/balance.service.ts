@@ -5,6 +5,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { v7 as uuidv7 } from 'uuid';
 import {
   ApplyIdempotentBalanceOperationInput,
   BALANCE_OPERATION,
@@ -31,6 +32,7 @@ export class BalanceService {
     amount: string,
     idempotencyKey: string,
     counterpartyUserId = userId,
+    transferId?: string,
   ): Promise<BalanceResponseDto> {
     const balance = await this.applyIdempotentBalanceOperation({
       userId,
@@ -38,6 +40,7 @@ export class BalanceService {
       idempotencyKey,
       operationType: 'deposit',
       amount,
+      transferId,
     });
     if (!balance) {
       this.logger.warn(`Deposit failed: user not found userId=${userId}`);
@@ -56,6 +59,7 @@ export class BalanceService {
     amount: string,
     idempotencyKey: string,
     counterpartyUserId = userId,
+    transferId?: string,
   ): Promise<BalanceResponseDto> {
     const balance = await this.applyIdempotentBalanceOperation({
       userId,
@@ -63,6 +67,7 @@ export class BalanceService {
       idempotencyKey,
       operationType: 'withdrawal',
       amount,
+      transferId,
     });
     if (!balance) {
       const user = await this.usersService.findOneBy({ id: userId });
@@ -98,11 +103,14 @@ export class BalanceService {
 
     await this.lockTransferUsersForUpdate(userId, counterpartyUserId);
 
+    const transferId = uuidv7();
+
     const senderBalance = await this.createWithdrawal(
       userId,
       amount,
       idempotencyKey,
       counterpartyUserId,
+      transferId,
     );
 
     try {
@@ -111,6 +119,7 @@ export class BalanceService {
         amount,
         idempotencyKey,
         userId,
+        transferId,
       );
     } catch (err) {
       if (err instanceof NotFoundException) {
@@ -142,6 +151,7 @@ export class BalanceService {
     idempotencyKey,
     operationType,
     amount,
+    transferId,
   }: ApplyIdempotentBalanceOperationInput): Promise<
     BalanceResponseDto | undefined
   > {
@@ -192,6 +202,8 @@ export class BalanceService {
       operationType,
       amount: normalizedAmount,
       resultBalance: updatedBalance.balance,
+      operationId: uuidv7(),
+      transferId,
     });
 
     return updatedBalance;

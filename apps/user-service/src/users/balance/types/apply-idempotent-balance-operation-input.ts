@@ -1,9 +1,10 @@
 import type { BalanceOperation } from './balance-operation-type';
 
-export type ApplyIdempotentBalanceOperationInput = {
+export interface ApplyIdempotentBalanceOperationInput {
   userId: string;
   counterpartyUserId: string;
   idempotencyKey: string;
   operationType: BalanceOperation;
   amount: string;
-};
+  transferId?: string;
+}
