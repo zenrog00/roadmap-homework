@@ -6,3 +6,11 @@ export const BALANCE_OPERATION = {
 
 export type BalanceOperation =
   (typeof BALANCE_OPERATION)[keyof typeof BALANCE_OPERATION];
+
+export const BALANCE_OPERATION_RESULT = {
+  SUCCESS: 'success',
+  ERROR: 'error',
+} as const;
+
+export type BalanceOperationResult =
+  (typeof BALANCE_OPERATION_RESULT)[keyof typeof BALANCE_OPERATION_RESULT];

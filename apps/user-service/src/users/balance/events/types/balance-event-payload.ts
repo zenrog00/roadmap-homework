@@ -1,0 +1,65 @@
+import {
+  BALANCE_OPERATION,
+  BALANCE_OPERATION_RESULT,
+  type BalanceOperation,
+  type BalanceOperationResult,
+} from '../../types';
+
+// for the sake of simplicity in the pet project homework
+// current balance events support only transfer success
+// and these types are made to support future extensions
+
+function buildEventType<
+  Op extends BalanceOperation,
+  Res extends BalanceOperationResult,
+>(operation: Op, result: Res): BalanceEventType {
+  return `${operation}.${result}`;
+}
+
+type BalanceEventTypeKey =
+  `${Uppercase<BalanceOperation>}_${Uppercase<BalanceOperationResult>}`;
+
+export type BalanceEventType = `${BalanceOperation}.${BalanceOperationResult}`;
+
+export const BALANCE_EVENT_TYPE: Partial<
+  Record<BalanceEventTypeKey, BalanceEventType>
+> = {
+  TRANSFER_SUCCESS: buildEventType(
+    BALANCE_OPERATION.TRANSFER,
+    BALANCE_OPERATION_RESULT.SUCCESS,
+  ),
+} as const;
+
+// BalanceEventPayload stores full snapshot of message
+// that will be sent through message broker
+// including duplicates of other columns
+// to keep full exact payload for historicity, to support future versioning
+// and to prevent data mismatches when for example username of participants
+// changes between balance operation and event publishing
+
+type BalanceEventPayloadBase<T extends BalanceEventType> = {
+  eventId: string;
+  eventType: T;
+  createdAt: Date;
+  amount: string;
+};
+
+interface BalanceTransferParticipant {
+  operationId: string;
+  userId: string;
+  username: string;
+  resultBalance: string;
+}
+
+interface BalanceTransferParticipants {
+  sender: BalanceTransferParticipant;
+  recipient: BalanceTransferParticipant;
+}
+
+export interface BalanceTransferSuccessEvent extends BalanceEventPayloadBase<'transfer.success'> {
+  transferId: string;
+  participants: BalanceTransferParticipants;
+}
+
+// discriminated union opened to extension with other event types
+export type BalanceEventPayload = BalanceTransferSuccessEvent;

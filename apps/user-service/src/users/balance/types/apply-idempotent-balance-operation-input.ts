@@ -1,4 +1,4 @@
-import type { BalanceOperation } from './balance-operation-type';
+import type { BalanceOperation } from './balance-operation';
 
 export interface ApplyIdempotentBalanceOperationInput {
   userId: string;
