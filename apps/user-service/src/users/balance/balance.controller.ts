@@ -21,11 +21,11 @@ export class BalanceController {
     @IdempotencyKey(new ParseUUIDPipe()) idempotencyKey: string,
     @Body(ValidationPipe) { amount }: BalanceOperationDto,
   ) {
-    return await this.balanceService.createDeposit(
+    return await this.balanceService.createDeposit({
       userId,
       amount,
       idempotencyKey,
-    );
+    });
   }
 
   @Post('withdrawals')
@@ -34,11 +34,11 @@ export class BalanceController {
     @IdempotencyKey(new ParseUUIDPipe()) idempotencyKey: string,
     @Body(ValidationPipe) { amount }: BalanceOperationDto,
   ) {
-    return await this.balanceService.createWithdrawal(
+    return await this.balanceService.createWithdrawal({
       userId,
       amount,
       idempotencyKey,
-    );
+    });
   }
 
   @Post('transfers')
@@ -48,12 +48,12 @@ export class BalanceController {
     @Body(ValidationPipe)
     { counterpartyUserId, amount }: BalanceTransferDto,
   ) {
-    return await this.balanceService.createTransfer(
+    return await this.balanceService.createTransfer({
       userId,
       counterpartyUserId,
       amount,
       idempotencyKey,
-    );
+    });
   }
 
   @Get()

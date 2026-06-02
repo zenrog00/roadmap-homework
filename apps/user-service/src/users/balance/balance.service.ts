@@ -8,9 +8,11 @@ import {
 } from '@nestjs/common';
 import { v7 as uuidv7 } from 'uuid';
 import {
-  ApplyIdempotentBalanceOperationInput,
   BALANCE_OPERATION,
-  SaveSuccessfulOperationInput,
+  type BalanceOperationInput,
+  type BalanceTransferOperationInput,
+  type ApplyBalanceOperationInput,
+  type SaveSuccessfulOperationInput,
 } from './types';
 import { BalanceRepository, BalanceOperationsRepository } from './repositories';
 import { UsersService } from '../users.service';
@@ -29,13 +31,13 @@ export class BalanceService {
   ) {}
 
   @Transactional()
-  async createDeposit(
-    userId: string,
-    amount: string,
-    idempotencyKey: string,
+  async createDeposit({
+    userId,
+    amount,
+    idempotencyKey,
     counterpartyUserId = userId,
-    transferId?: string,
-  ): Promise<BalanceResponseDto> {
+    transferId,
+  }: BalanceOperationInput): Promise<BalanceResponseDto> {
     const balance = await this.applyIdempotentBalanceOperation({
       userId,
       counterpartyUserId,
@@ -56,13 +58,13 @@ export class BalanceService {
   }
 
   @Transactional()
-  async createWithdrawal(
-    userId: string,
-    amount: string,
-    idempotencyKey: string,
+  async createWithdrawal({
+    userId,
+    amount,
+    idempotencyKey,
     counterpartyUserId = userId,
-    transferId?: string,
-  ): Promise<BalanceResponseDto> {
+    transferId,
+  }: BalanceOperationInput): Promise<BalanceResponseDto> {
     const balance = await this.applyIdempotentBalanceOperation({
       userId,
       counterpartyUserId,
@@ -90,12 +92,12 @@ export class BalanceService {
   }
 
   @Transactional()
-  async createTransfer(
-    userId: string,
-    counterpartyUserId: string,
-    amount: string,
-    idempotencyKey: string,
-  ): Promise<BalanceResponseDto> {
+  async createTransfer({
+    userId,
+    counterpartyUserId,
+    amount,
+    idempotencyKey,
+  }: BalanceTransferOperationInput): Promise<BalanceResponseDto> {
     if (userId === counterpartyUserId) {
       this.logger.warn(
         `Transfer rejected: sender and recipient are the same userId=${userId}`,
@@ -107,22 +109,22 @@ export class BalanceService {
 
     const transferId = uuidv7();
 
-    const senderBalance = await this.createWithdrawal(
+    const senderBalance = await this.createWithdrawal({
       userId,
       amount,
       idempotencyKey,
       counterpartyUserId,
       transferId,
-    );
+    });
 
     try {
-      await this.createDeposit(
+      await this.createDeposit({
         counterpartyUserId,
         amount,
         idempotencyKey,
         userId,
         transferId,
-      );
+      });
     } catch (err) {
       if (err instanceof NotFoundException) {
         this.logger.warn(
@@ -154,9 +156,7 @@ export class BalanceService {
     operationType,
     amount,
     transferId,
-  }: ApplyIdempotentBalanceOperationInput): Promise<
-    BalanceResponseDto | undefined
-  > {
+  }: ApplyBalanceOperationInput): Promise<BalanceResponseDto | undefined> {
     const normalizedAmount = this.normalizeAmount(amount);
     const delta =
       operationType === BALANCE_OPERATION.WITHDRAWAL

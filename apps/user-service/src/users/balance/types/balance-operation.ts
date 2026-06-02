@@ -14,3 +14,28 @@ export const BALANCE_OPERATION_RESULT = {
 
 export type BalanceOperationResult =
   (typeof BALANCE_OPERATION_RESULT)[keyof typeof BALANCE_OPERATION_RESULT];
+
+export interface BalanceOperationInput {
+  userId: string;
+  amount: string;
+  idempotencyKey: string;
+  counterpartyUserId?: string;
+  transferId?: string;
+}
+
+export interface BalanceTransferOperationInput extends Omit<
+  BalanceOperationInput,
+  'transferId'
+> {
+  counterpartyUserId: string;
+}
+
+export interface ApplyBalanceOperationInput extends BalanceOperationInput {
+  counterpartyUserId: string;
+  operationType: BalanceOperation;
+}
+
+export interface SaveSuccessfulOperationInput extends ApplyBalanceOperationInput {
+  resultBalance: string;
+  operationId: string;
+}
