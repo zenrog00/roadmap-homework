@@ -46,9 +46,6 @@ export class BalanceEventsOutbox {
   @Column('jsonb')
   payload: BalanceEventPayload;
 
-  @Column()
-  status: string;
-
   @Column({ default: 0 })
   attempts: number;
 
@@ -56,5 +53,5 @@ export class BalanceEventsOutbox {
   createdAt: Date;
 
   @Column({ type: 'timestamp with time zone', nullable: true })
-  publishedAt: Date;
+  publishedAt: Date | null;
 }
