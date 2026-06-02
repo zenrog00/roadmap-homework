@@ -4,6 +4,7 @@ import {
   type BalanceOperation,
   type BalanceOperationResult,
 } from '../../types';
+import type { SuccessfulBalanceOperation } from '../../types';
 
 // for the sake of simplicity in the pet project homework
 // current balance events support only transfer success
@@ -12,7 +13,7 @@ import {
 function buildEventType<
   Op extends BalanceOperation,
   Res extends BalanceOperationResult,
->(operation: Op, result: Res): BalanceEventType {
+>(operation: Op, result: Res): `${Op}.${Res}` {
   return `${operation}.${result}`;
 }
 
@@ -21,14 +22,12 @@ type BalanceEventTypeKey =
 
 export type BalanceEventType = `${BalanceOperation}.${BalanceOperationResult}`;
 
-export const BALANCE_EVENT_TYPE: Partial<
-  Record<BalanceEventTypeKey, BalanceEventType>
-> = {
+export const BALANCE_EVENT_TYPE = {
   TRANSFER_SUCCESS: buildEventType(
     BALANCE_OPERATION.TRANSFER,
     BALANCE_OPERATION_RESULT.SUCCESS,
   ),
-} as const;
+} as const satisfies Partial<Record<BalanceEventTypeKey, BalanceEventType>>;
 
 // BalanceEventPayload stores full snapshot of message
 // that will be sent through message broker
@@ -36,7 +35,6 @@ export const BALANCE_EVENT_TYPE: Partial<
 // to keep full exact payload for historicity, to support future versioning
 // and to prevent data mismatches when for example username of participants
 // changes between balance operation and event publishing
-
 type BalanceEventPayloadBase<T extends BalanceEventType> = {
   eventId: string;
   eventType: T;
@@ -63,3 +61,25 @@ export interface BalanceTransferSuccessEvent extends BalanceEventPayloadBase<'tr
 
 // discriminated union opened to extension with other event types
 export type BalanceEventPayload = BalanceTransferSuccessEvent;
+
+type TransferSuccessEventType = Extract<BalanceEventType, 'transfer.success'>;
+type SingleOperationSuccessEventType = Extract<
+  BalanceEventType,
+  'deposit.success' | 'withdrawal.success'
+>;
+
+export interface CreateTransferSuccessEvent {
+  eventType: TransferSuccessEventType;
+  senderOperation: SuccessfulBalanceOperation;
+  recipientOperation: SuccessfulBalanceOperation;
+}
+
+export interface CreateSingleOperationSuccessEvent {
+  eventType: SingleOperationSuccessEventType;
+  operation: SuccessfulBalanceOperation;
+}
+
+// discriminated union opened to extension with other event types
+export type CreateEventOutboxInput =
+  | CreateTransferSuccessEvent
+  | CreateSingleOperationSuccessEvent;

@@ -19,6 +19,8 @@ import { UsersService } from '../users.service';
 import { Transactional } from 'typeorm-transactional';
 import { BalanceResponseDto } from './dtos';
 import { isDatabaseError, PostgresErrorCode } from '../../database/utils';
+import { BalanceEventsService } from './events/balance-events.service';
+import { BALANCE_EVENT_TYPE } from './events/types';
 
 @Injectable()
 export class BalanceService {
@@ -27,6 +29,7 @@ export class BalanceService {
   constructor(
     private readonly balanceRepository: BalanceRepository,
     private readonly balanceOperationsRepository: BalanceOperationsRepository,
+    private readonly balanceEventsService: BalanceEventsService,
     private readonly usersService: UsersService,
   ) {}
 
@@ -144,12 +147,14 @@ export class BalanceService {
       transferId,
     });
 
+    let recipientDepositResult: SuccessfulBalanceOperation;
+
     try {
-      await this.createDeposit({
-        counterpartyUserId,
+      recipientDepositResult = await this.createDeposit({
+        userId: counterpartyUserId,
+        counterpartyUserId: userId,
         amount,
         idempotencyKey,
-        userId,
         transferId,
       });
     } catch (err) {
@@ -165,6 +170,12 @@ export class BalanceService {
     this.logger.log(
       `Transfer completed fromUserId=${userId} toUserId=${counterpartyUserId} amount=${amount} idempotencyKey=${idempotencyKey}`,
     );
+
+    await this.balanceEventsService.createBalanceEventOutbox({
+      eventType: BALANCE_EVENT_TYPE.TRANSFER_SUCCESS,
+      senderOperation: senderWithdrawalResult,
+      recipientOperation: recipientDepositResult,
+    });
 
     return { balance: senderWithdrawalResult.resultBalance };
   }
@@ -216,7 +227,7 @@ export class BalanceService {
         );
       }
 
-      return existingOperation;
+      return { ...existingOperation, amount: normalizedAmount };
     }
 
     const updatedBalance = await this.balanceRepository.changeBalance(

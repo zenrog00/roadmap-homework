@@ -33,7 +33,7 @@ export class BalanceEventsOutbox {
     }
   }
 
-  @Column()
+  @Column({ type: 'varchar', length: 32 })
   eventType: BalanceEventType;
 
   // id of related balance operation

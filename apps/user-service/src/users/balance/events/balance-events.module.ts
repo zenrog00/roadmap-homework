@@ -1,19 +1,23 @@
 import { Module } from '@nestjs/common';
 import { ClientsModule } from '@nestjs/microservices';
-import { BALANCE_EVENTS_SERVICE } from './balance-events.constants';
+import { BALANCE_EVENTS_KAFKA_CLIENT } from './balance-events.constants';
 import { BalanceEventsClientConfigService } from './balance-events-client-config.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { BalanceEventsOutbox } from './entities';
+import { BalanceEventsOutboxRepository } from './balance-events-outbox.repository';
+import { BalanceEventsService } from './balance-events.service';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([BalanceEventsOutbox]),
     ClientsModule.registerAsync([
       {
-        name: BALANCE_EVENTS_SERVICE,
+        name: BALANCE_EVENTS_KAFKA_CLIENT,
         useClass: BalanceEventsClientConfigService,
       },
     ]),
   ],
+  providers: [BalanceEventsService, BalanceEventsOutboxRepository],
+  exports: [BalanceEventsService],
 })
 export class BalanceEventsModule {}
