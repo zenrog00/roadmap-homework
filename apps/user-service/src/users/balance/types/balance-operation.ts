@@ -35,7 +35,7 @@ export interface ApplyBalanceOperationInput extends BalanceOperationInput {
   operationType: BalanceOperation;
 }
 
-export interface SaveSuccessfulOperationInput extends ApplyBalanceOperationInput {
+export interface SuccessfulBalanceOperation extends ApplyBalanceOperationInput {
   resultBalance: string;
   operationId: string;
 }

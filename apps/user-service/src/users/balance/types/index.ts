@@ -6,5 +6,5 @@ export {
   type BalanceOperationInput,
   type BalanceTransferOperationInput,
   type ApplyBalanceOperationInput,
-  type SaveSuccessfulOperationInput,
+  type SuccessfulBalanceOperation,
 } from './balance-operation';

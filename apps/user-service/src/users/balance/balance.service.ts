@@ -12,7 +12,7 @@ import {
   type BalanceOperationInput,
   type BalanceTransferOperationInput,
   type ApplyBalanceOperationInput,
-  type SaveSuccessfulOperationInput,
+  type SuccessfulBalanceOperation,
 } from './types';
 import { BalanceRepository, BalanceOperationsRepository } from './repositories';
 import { UsersService } from '../users.service';
@@ -30,6 +30,13 @@ export class BalanceService {
     private readonly usersService: UsersService,
   ) {}
 
+  async createDeposit(
+    input: BalanceOperationInput & { transferId: string },
+  ): Promise<SuccessfulBalanceOperation>;
+  async createDeposit(
+    input: BalanceOperationInput,
+  ): Promise<BalanceResponseDto>;
+
   @Transactional()
   async createDeposit({
     userId,
@@ -37,8 +44,10 @@ export class BalanceService {
     idempotencyKey,
     counterpartyUserId = userId,
     transferId,
-  }: BalanceOperationInput): Promise<BalanceResponseDto> {
-    const balance = await this.applyIdempotentBalanceOperation({
+  }: BalanceOperationInput): Promise<
+    BalanceResponseDto | SuccessfulBalanceOperation
+  > {
+    const balanceOperationResult = await this.applyIdempotentBalanceOperation({
       userId,
       counterpartyUserId,
       idempotencyKey,
@@ -46,7 +55,7 @@ export class BalanceService {
       amount,
       transferId,
     });
-    if (!balance) {
+    if (!balanceOperationResult) {
       this.logger.warn(`Deposit failed: user not found userId=${userId}`);
       throw new NotFoundException("User's not found!");
     }
@@ -54,8 +63,19 @@ export class BalanceService {
     this.logger.log(
       `Deposit applied userId=${userId} amount=${amount} idempotencyKey=${idempotencyKey}`,
     );
-    return balance;
+
+    if (transferId) {
+      return balanceOperationResult;
+    }
+    return { balance: balanceOperationResult.resultBalance };
   }
+
+  async createWithdrawal(
+    input: BalanceOperationInput & { transferId: string },
+  ): Promise<SuccessfulBalanceOperation>;
+  async createWithdrawal(
+    input: BalanceOperationInput,
+  ): Promise<BalanceResponseDto>;
 
   @Transactional()
   async createWithdrawal({
@@ -64,8 +84,10 @@ export class BalanceService {
     idempotencyKey,
     counterpartyUserId = userId,
     transferId,
-  }: BalanceOperationInput): Promise<BalanceResponseDto> {
-    const balance = await this.applyIdempotentBalanceOperation({
+  }: BalanceOperationInput): Promise<
+    BalanceResponseDto | SuccessfulBalanceOperation
+  > {
+    const balanceOperationResult = await this.applyIdempotentBalanceOperation({
       userId,
       counterpartyUserId,
       idempotencyKey,
@@ -73,7 +95,7 @@ export class BalanceService {
       amount,
       transferId,
     });
-    if (!balance) {
+    if (!balanceOperationResult) {
       const user = await this.usersService.findOneBy({ id: userId });
       if (!user) {
         this.logger.warn(`Withdrawal failed: user not found userId=${userId}`);
@@ -88,7 +110,12 @@ export class BalanceService {
     this.logger.log(
       `Withdrawal applied userId=${userId} amount=${amount} idempotencyKey=${idempotencyKey} counterpartyUserId=${counterpartyUserId}`,
     );
-    return balance;
+
+    if (transferId) {
+      return balanceOperationResult;
+    }
+
+    return { balance: balanceOperationResult.resultBalance };
   }
 
   @Transactional()
@@ -109,7 +136,7 @@ export class BalanceService {
 
     const transferId = uuidv7();
 
-    const senderBalance = await this.createWithdrawal({
+    const senderWithdrawalResult = await this.createWithdrawal({
       userId,
       amount,
       idempotencyKey,
@@ -138,7 +165,8 @@ export class BalanceService {
     this.logger.log(
       `Transfer completed fromUserId=${userId} toUserId=${counterpartyUserId} amount=${amount} idempotencyKey=${idempotencyKey}`,
     );
-    return senderBalance;
+
+    return { balance: senderWithdrawalResult.resultBalance };
   }
 
   async getBalance(userId: string): Promise<BalanceResponseDto> {
@@ -156,7 +184,9 @@ export class BalanceService {
     operationType,
     amount,
     transferId,
-  }: ApplyBalanceOperationInput): Promise<BalanceResponseDto | undefined> {
+  }: ApplyBalanceOperationInput): Promise<
+    SuccessfulBalanceOperation | undefined
+  > {
     const normalizedAmount = this.normalizeAmount(amount);
     const delta =
       operationType === BALANCE_OPERATION.WITHDRAWAL
@@ -186,7 +216,7 @@ export class BalanceService {
         );
       }
 
-      return { balance: existingOperation.resultBalance };
+      return existingOperation;
     }
 
     const updatedBalance = await this.balanceRepository.changeBalance(
@@ -197,7 +227,7 @@ export class BalanceService {
       return;
     }
 
-    await this.saveSuccessfulOperation({
+    const successfulBalanceOperation: SuccessfulBalanceOperation = {
       userId,
       counterpartyUserId,
       idempotencyKey,
@@ -206,9 +236,11 @@ export class BalanceService {
       resultBalance: updatedBalance.balance,
       operationId: uuidv7(),
       transferId,
-    });
+    };
 
-    return updatedBalance;
+    await this.saveSuccessfulBalanceOperation(successfulBalanceOperation);
+
+    return successfulBalanceOperation;
   }
 
   // locking both users in deterministic order.
@@ -227,8 +259,8 @@ export class BalanceService {
     await this.usersService.lockUserForUpdate(secondUserId);
   }
 
-  private async saveSuccessfulOperation(
-    operation: SaveSuccessfulOperationInput,
+  private async saveSuccessfulBalanceOperation(
+    operation: SuccessfulBalanceOperation,
   ) {
     try {
       await this.balanceOperationsRepository.save(operation);
