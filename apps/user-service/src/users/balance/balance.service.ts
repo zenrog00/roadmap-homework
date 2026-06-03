@@ -13,6 +13,7 @@ import {
   type BalanceTransferOperationInput,
   type ApplyBalanceOperationInput,
   type SuccessfulBalanceOperation,
+  type IdempotentBalanceOperationResult,
 } from './types';
 import { BalanceRepository, BalanceOperationsRepository } from './repositories';
 import { UsersService } from '../users.service';
@@ -35,7 +36,7 @@ export class BalanceService {
 
   async createDeposit(
     input: BalanceOperationInput & { transferId: string },
-  ): Promise<SuccessfulBalanceOperation>;
+  ): Promise<IdempotentBalanceOperationResult>;
   async createDeposit(
     input: BalanceOperationInput,
   ): Promise<BalanceResponseDto>;
@@ -48,7 +49,7 @@ export class BalanceService {
     counterpartyUserId = userId,
     transferId,
   }: BalanceOperationInput): Promise<
-    BalanceResponseDto | SuccessfulBalanceOperation
+    BalanceResponseDto | IdempotentBalanceOperationResult
   > {
     const balanceOperationResult = await this.applyIdempotentBalanceOperation({
       userId,
@@ -63,19 +64,21 @@ export class BalanceService {
       throw new NotFoundException("User's not found!");
     }
 
-    this.logger.log(
-      `Deposit applied userId=${userId} amount=${amount} idempotencyKey=${idempotencyKey}`,
-    );
+    if (!balanceOperationResult.isReplay) {
+      this.logger.log(
+        `Deposit applied userId=${userId} amount=${amount} idempotencyKey=${idempotencyKey}`,
+      );
+    }
 
     if (transferId) {
       return balanceOperationResult;
     }
-    return { balance: balanceOperationResult.resultBalance };
+    return { balance: balanceOperationResult.operation.resultBalance };
   }
 
   async createWithdrawal(
     input: BalanceOperationInput & { transferId: string },
-  ): Promise<SuccessfulBalanceOperation>;
+  ): Promise<IdempotentBalanceOperationResult>;
   async createWithdrawal(
     input: BalanceOperationInput,
   ): Promise<BalanceResponseDto>;
@@ -88,7 +91,7 @@ export class BalanceService {
     counterpartyUserId = userId,
     transferId,
   }: BalanceOperationInput): Promise<
-    BalanceResponseDto | SuccessfulBalanceOperation
+    BalanceResponseDto | IdempotentBalanceOperationResult
   > {
     const balanceOperationResult = await this.applyIdempotentBalanceOperation({
       userId,
@@ -110,15 +113,17 @@ export class BalanceService {
       throw new BadRequestException('Insufficient balance!');
     }
 
-    this.logger.log(
-      `Withdrawal applied userId=${userId} amount=${amount} idempotencyKey=${idempotencyKey} counterpartyUserId=${counterpartyUserId}`,
-    );
+    if (!balanceOperationResult.isReplay) {
+      this.logger.log(
+        `Withdrawal applied userId=${userId} amount=${amount} idempotencyKey=${idempotencyKey} counterpartyUserId=${counterpartyUserId}`,
+      );
+    }
 
     if (transferId) {
       return balanceOperationResult;
     }
 
-    return { balance: balanceOperationResult.resultBalance };
+    return { balance: balanceOperationResult.operation.resultBalance };
   }
 
   @Transactional()
@@ -147,7 +152,7 @@ export class BalanceService {
       transferId,
     });
 
-    let recipientDepositResult: SuccessfulBalanceOperation;
+    let recipientDepositResult: IdempotentBalanceOperationResult;
 
     try {
       recipientDepositResult = await this.createDeposit({
@@ -167,17 +172,36 @@ export class BalanceService {
       throw err;
     }
 
-    this.logger.log(
-      `Transfer completed fromUserId=${userId} toUserId=${counterpartyUserId} amount=${amount} idempotencyKey=${idempotencyKey}`,
-    );
+    const isReplayTransfer =
+      senderWithdrawalResult.isReplay && recipientDepositResult.isReplay;
+    if (!isReplayTransfer) {
+      this.logger.log(
+        `Transfer completed fromUserId=${userId} toUserId=${counterpartyUserId} amount=${amount} idempotencyKey=${idempotencyKey}`,
+      );
+    }
+
+    const resolvedTransferId =
+      senderWithdrawalResult.operation.transferId ??
+      recipientDepositResult.operation.transferId;
+    if (!resolvedTransferId) {
+      throw new InternalServerErrorException(
+        'Transfer operations should always have transferId',
+      );
+    }
 
     await this.balanceEventsService.createBalanceEventOutbox({
       eventType: BALANCE_EVENT_TYPE.TRANSFER_SUCCESS,
-      senderOperation: { ...senderWithdrawalResult, transferId },
-      recipientOperation: { ...recipientDepositResult, transferId },
+      senderOperation: {
+        ...senderWithdrawalResult.operation,
+        transferId: resolvedTransferId,
+      },
+      recipientOperation: {
+        ...recipientDepositResult.operation,
+        transferId: resolvedTransferId,
+      },
     });
 
-    return { balance: senderWithdrawalResult.resultBalance };
+    return { balance: senderWithdrawalResult.operation.resultBalance };
   }
 
   async getBalance(userId: string): Promise<BalanceResponseDto> {
@@ -196,7 +220,7 @@ export class BalanceService {
     amount,
     transferId,
   }: ApplyBalanceOperationInput): Promise<
-    SuccessfulBalanceOperation | undefined
+    IdempotentBalanceOperationResult | undefined
   > {
     const normalizedAmount = this.normalizeAmount(amount);
     const delta =
@@ -227,10 +251,17 @@ export class BalanceService {
         );
       }
 
+      this.logger.log(
+        `Idempotency replay hit userId=${userId} key=${idempotencyKey} operationType=${operationType}`,
+      );
+
       return {
-        ...existingOperation,
-        amount: normalizedAmount,
-        transferId: existingOperation.transferId ?? undefined,
+        operation: {
+          ...existingOperation,
+          amount: normalizedAmount,
+          transferId: existingOperation.transferId ?? undefined,
+        },
+        isReplay: true,
       };
     }
 
@@ -255,7 +286,10 @@ export class BalanceService {
 
     await this.saveSuccessfulBalanceOperation(successfulBalanceOperation);
 
-    return successfulBalanceOperation;
+    return {
+      operation: successfulBalanceOperation,
+      isReplay: false,
+    };
   }
 
   // locking both users in deterministic order.

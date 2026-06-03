@@ -39,3 +39,8 @@ export interface SuccessfulBalanceOperation extends ApplyBalanceOperationInput {
   resultBalance: string;
   operationId: string;
 }
+
+export interface IdempotentBalanceOperationResult {
+  operation: SuccessfulBalanceOperation;
+  isReplay: boolean;
+}
