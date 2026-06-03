@@ -65,5 +65,5 @@ export class BalanceOperation {
   @Column('uuid', {
     nullable: true,
   })
-  transferId: string;
+  transferId: string | null;
 }

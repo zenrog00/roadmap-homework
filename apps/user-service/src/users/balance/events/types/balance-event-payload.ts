@@ -37,6 +37,7 @@ export const BALANCE_EVENT_TYPE = {
 // changes between balance operation and event publishing
 type BalanceEventPayloadBase<T extends BalanceEventType> = {
   eventId: string;
+  aggregateId: string;
   eventType: T;
   createdAt: Date;
   amount: string;
@@ -76,8 +77,8 @@ export interface CreateTransferSuccessEvent {
   eventType: TransferSuccessEventType;
   senderOperation: TransferSuccessfulBalanceOperation;
   recipientOperation: TransferSuccessfulBalanceOperation;
-  senderUsername: string;
-  recipientUsername: string;
+  senderUsername?: string;
+  recipientUsername?: string;
 }
 
 export interface CreateSingleOperationSuccessEvent {
@@ -86,6 +87,6 @@ export interface CreateSingleOperationSuccessEvent {
 }
 
 // discriminated union opened to extension with other event types
-export type CreateEventOutboxInput =
-  | CreateTransferSuccessEvent
-  | CreateSingleOperationSuccessEvent;
+export type CreateEventOutboxInput = CreateTransferSuccessEvent;
+// should be used when other balance operation events will be supported
+// | CreateSingleOperationSuccessEvent;

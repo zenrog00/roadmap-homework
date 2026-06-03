@@ -1,12 +1,10 @@
 import {
-  BeforeInsert,
   Column,
   Entity,
   PrimaryColumn,
   CreateDateColumn,
   Check,
 } from 'typeorm';
-import { v7 as uuidv7 } from 'uuid';
 import {
   BALANCE_EVENT_TYPE,
   type BalanceEventPayload,
@@ -25,13 +23,6 @@ function generateEventTypeCheckValues() {
 export class BalanceEventsOutbox {
   @PrimaryColumn('uuid')
   id: string;
-
-  @BeforeInsert()
-  generateId() {
-    if (!this.id) {
-      this.id = uuidv7();
-    }
-  }
 
   @Column({ type: 'varchar', length: 32 })
   eventType: BalanceEventType;

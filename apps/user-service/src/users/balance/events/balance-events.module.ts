@@ -6,6 +6,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { BalanceEventsOutbox } from './entities';
 import { BalanceEventsOutboxRepository } from './balance-events-outbox.repository';
 import { BalanceEventsService } from './balance-events.service';
+import { UsersModule } from '../../users.module';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { BalanceEventsService } from './balance-events.service';
         useClass: BalanceEventsClientConfigService,
       },
     ]),
+    UsersModule,
   ],
   providers: [BalanceEventsService, BalanceEventsOutboxRepository],
   exports: [BalanceEventsService],

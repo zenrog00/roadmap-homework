@@ -11,9 +11,13 @@ type BalanceEventPayloadFactory = (
 ) => BalanceEventPayload;
 
 const TransferSuccessEventPayloadFactory: BalanceEventPayloadFactory = (
-  input: CreateTransferSuccessEvent,
+  input: CreateTransferSuccessEvent & {
+    senderUsername: string;
+    recipientUsername: string;
+  },
 ) => ({
   eventId: uuidv7(),
+  aggregateId: input.senderOperation.transferId,
   eventType: input.eventType,
   createdAt: new Date(),
   amount: input.senderOperation.amount,

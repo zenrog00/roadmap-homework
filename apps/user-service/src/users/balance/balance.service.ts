@@ -173,8 +173,8 @@ export class BalanceService {
 
     await this.balanceEventsService.createBalanceEventOutbox({
       eventType: BALANCE_EVENT_TYPE.TRANSFER_SUCCESS,
-      senderOperation: senderWithdrawalResult,
-      recipientOperation: recipientDepositResult,
+      senderOperation: { ...senderWithdrawalResult, transferId },
+      recipientOperation: { ...recipientDepositResult, transferId },
     });
 
     return { balance: senderWithdrawalResult.resultBalance };
@@ -227,7 +227,11 @@ export class BalanceService {
         );
       }
 
-      return { ...existingOperation, amount: normalizedAmount };
+      return {
+        ...existingOperation,
+        amount: normalizedAmount,
+        transferId: existingOperation.transferId ?? undefined,
+      };
     }
 
     const updatedBalance = await this.balanceRepository.changeBalance(
