@@ -68,10 +68,16 @@ type SingleOperationSuccessEventType = Extract<
   'deposit.success' | 'withdrawal.success'
 >;
 
+interface TransferSuccessfulBalanceOperation extends SuccessfulBalanceOperation {
+  transferId: string;
+}
+
 export interface CreateTransferSuccessEvent {
   eventType: TransferSuccessEventType;
-  senderOperation: SuccessfulBalanceOperation;
-  recipientOperation: SuccessfulBalanceOperation;
+  senderOperation: TransferSuccessfulBalanceOperation;
+  recipientOperation: TransferSuccessfulBalanceOperation;
+  senderUsername: string;
+  recipientUsername: string;
 }
 
 export interface CreateSingleOperationSuccessEvent {
