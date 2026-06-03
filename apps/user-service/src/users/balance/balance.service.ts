@@ -174,7 +174,11 @@ export class BalanceService {
 
     const isReplayTransfer =
       senderWithdrawalResult.isReplay && recipientDepositResult.isReplay;
-    if (!isReplayTransfer) {
+    if (isReplayTransfer) {
+      this.logger.log(
+        `Idempotency replay hit transfer fromUserId=${userId} toUserId=${counterpartyUserId} idempotencyKey=${idempotencyKey}`,
+      );
+    } else {
       this.logger.log(
         `Transfer completed fromUserId=${userId} toUserId=${counterpartyUserId} amount=${amount} idempotencyKey=${idempotencyKey}`,
       );
