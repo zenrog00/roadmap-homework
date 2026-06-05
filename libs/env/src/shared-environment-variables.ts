@@ -1,7 +1,15 @@
-import { IsNotEmpty, IsNumber, IsUrl, Max, Min } from 'class-validator';
+import {
+  IsNotEmpty,
+  IsNumber,
+  IsString,
+  IsUrl,
+  Max,
+  Min,
+} from 'class-validator';
 import { StringValue } from 'ms';
 
 export class SharedEnvironmentVariables {
+  @IsString()
   @IsNotEmpty()
   JWT_SECRET: string;
 
@@ -17,4 +25,8 @@ export class SharedEnvironmentVariables {
   @Min(0)
   @Max(65535)
   KAFKA_PORT: number;
+
+  @IsString()
+  @IsNotEmpty()
+  KAFKA_BALANCE_EVENTS_TOPIC: string;
 }
