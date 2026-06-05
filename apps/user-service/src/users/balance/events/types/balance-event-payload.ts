@@ -29,6 +29,15 @@ export const BALANCE_EVENT_TYPE = {
   ),
 } as const satisfies Partial<Record<BalanceEventTypeKey, BalanceEventType>>;
 
+export const BALANCE_EVENTS_OUTBOX_STATUS = {
+  PENDING: 'pending',
+  PUBLISHING: 'publishing',
+  PUBLISHED: 'published',
+} as const;
+
+export type BalanceEventsOutboxStatus =
+  (typeof BALANCE_EVENTS_OUTBOX_STATUS)[keyof typeof BALANCE_EVENTS_OUTBOX_STATUS];
+
 // BalanceEventPayload stores full snapshot of message
 // that will be sent through message broker
 // including duplicates of other columns

@@ -7,8 +7,10 @@ import {
 } from 'typeorm';
 import {
   BALANCE_EVENT_TYPE,
+  BALANCE_EVENTS_OUTBOX_STATUS,
   type BalanceEventPayload,
   type BalanceEventType,
+  type BalanceEventsOutboxStatus,
 } from '../types';
 
 function generateEventTypeCheckValues() {
@@ -17,9 +19,16 @@ function generateEventTypeCheckValues() {
     .join(',')}`;
 }
 
+function generateOutboxStatusCheckValues() {
+  return `${Object.values(BALANCE_EVENTS_OUTBOX_STATUS)
+    .map((status) => `'${status}'`)
+    .join(',')}`;
+}
+
 @Entity({ name: 'balance_events_outbox' })
 @Check(`"eventType" in (${generateEventTypeCheckValues()})`)
 @Check(`"attempts" >= 0`)
+@Check(`"status" in (${generateOutboxStatusCheckValues()})`)
 export class BalanceEventsOutbox {
   @PrimaryColumn('uuid')
   id: string;
@@ -39,6 +48,16 @@ export class BalanceEventsOutbox {
 
   @Column({ default: 0 })
   attempts: number;
+
+  @Column({
+    type: 'varchar',
+    length: 16,
+    default: BALANCE_EVENTS_OUTBOX_STATUS.PENDING,
+  })
+  status: BalanceEventsOutboxStatus;
+
+  @Column({ type: 'timestamp with time zone', nullable: true })
+  lockedAt: Date | null;
 
   @CreateDateColumn({ type: 'timestamp with time zone', select: false })
   createdAt: Date;
