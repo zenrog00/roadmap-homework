@@ -82,6 +82,7 @@ services:
   # Будет октрываться по адресу http://localhost:8080/ui/clusters/local/broker
   kafka-ui:
     image: provectuslabs/kafka-ui:latest
+    restart: always
     container_name: roadmap-homework-kafka-ui
     depends_on: [kafka]
     ports: ["8080:8080"]
