@@ -28,6 +28,12 @@
       "@app/auth/*": [
         "libs/auth/src/*"
       ],
+      "@app/balance": [
+        "libs/balance/src"
+      ],
+      "@app/balance/*": [
+        "libs/balance/src/*"
+      ],
       "@app/env": [
         "libs/env/src"
       ],
