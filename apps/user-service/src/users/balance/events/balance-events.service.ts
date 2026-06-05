@@ -23,7 +23,6 @@ export class BalanceEventsService {
     private readonly balanceEventsOutboxRepository: BalanceEventsOutboxRepository,
     private readonly usersService: UsersService,
   ) {}
-
   async createBalanceEventOutbox(input: CreateEventOutboxInput) {
     this.validateSupportedEventType(input.eventType);
 
