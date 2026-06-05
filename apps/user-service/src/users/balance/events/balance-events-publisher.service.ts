@@ -1,0 +1,130 @@
+import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
+import { Cron } from '@nestjs/schedule';
+import { ClientKafka } from '@nestjs/microservices';
+import { firstValueFrom } from 'rxjs';
+import {
+  KAFKA_BALANCE_EVENTS_CLIENT,
+  BALANCE_EVENTS_PUBLISHER_CRON_PATTERN,
+  BALANCE_EVENTS_STALE_LOCK_RELEASE_CRON_PATTERN,
+} from './balance-events.constants';
+import { KAFKA_BALANCE_EVENTS_TOPIC } from '@app/balance/events';
+import { BalanceEventsOutboxRepository } from './balance-events-outbox.repository';
+import { BalanceEventsService } from './balance-events.service';
+import { BalanceEventsOutbox } from './entities';
+
+@Injectable()
+export class BalanceEventsPublisherService implements OnModuleInit {
+  private readonly logger = new Logger(BalanceEventsPublisherService.name);
+  private readonly batchSize = 100;
+  private readonly staleLockTimeoutMs = 60 * 1000;
+  private isRunning = false;
+
+  constructor(
+    @Inject(KAFKA_BALANCE_EVENTS_CLIENT)
+    private readonly kafkaClient: ClientKafka,
+    private readonly balanceEventsService: BalanceEventsService,
+    private readonly balanceEventsOutboxRepository: BalanceEventsOutboxRepository,
+  ) {}
+
+  async onModuleInit() {
+    await this.kafkaClient.connect();
+  }
+
+  @Cron(BALANCE_EVENTS_PUBLISHER_CRON_PATTERN, { timeZone: 'Europe/Moscow' })
+  private async publishPendingOutboxEvents() {
+    if (this.isRunning) {
+      this.logger.warn(
+        'Balance events outbox publisher is still running; skipping this tick',
+      );
+      return;
+    }
+
+    this.isRunning = true;
+
+    let processed = 0;
+    let published = 0;
+    let failed = 0;
+
+    try {
+      while (true) {
+        const outboxBatch = await this.balanceEventsService.claimPendingBatch(
+          this.batchSize,
+        );
+
+        if (!outboxBatch.length) {
+          break;
+        }
+
+        const publishResults = await Promise.allSettled(
+          outboxBatch.map((outboxEvent) =>
+            this.publishOutboxEvent(outboxEvent).catch(async (error) => {
+              await this.balanceEventsOutboxRepository.markPublishFailed(
+                outboxEvent.id,
+              );
+              this.logger.warn(
+                `Failed to publish outbox event id=${outboxEvent.id} type=${outboxEvent.eventType}: ${this.getErrorMessage(error)}`,
+              );
+              throw error;
+            }),
+          ),
+        );
+
+        processed += outboxBatch.length;
+
+        for (const result of publishResults) {
+          if (result.status === 'fulfilled') {
+            ++published;
+          } else {
+            ++failed;
+          }
+        }
+
+        if (outboxBatch.length < this.batchSize) {
+          break;
+        }
+      }
+    } finally {
+      this.isRunning = false;
+    }
+
+    if (processed || failed) {
+      this.logger.log(`Balance events outbox publishing job finished
+      processed: ${processed}
+      published: ${published}
+      failed: ${failed}`);
+    }
+  }
+
+  @Cron(BALANCE_EVENTS_STALE_LOCK_RELEASE_CRON_PATTERN, {
+    timeZone: 'Europe/Moscow',
+  })
+  private async releaseStalePublishingLocks() {
+    const lockedBefore = new Date(Date.now() - this.staleLockTimeoutMs);
+    const released =
+      await this.balanceEventsOutboxRepository.releaseStalePublishingLocks(
+        lockedBefore,
+      );
+
+    if (released > 0) {
+      this.logger.warn(`Released stale outbox publishing locks: ${released}`);
+    }
+  }
+
+  private async publishOutboxEvent(outboxEvent: BalanceEventsOutbox) {
+    await firstValueFrom(
+      this.kafkaClient.emit(KAFKA_BALANCE_EVENTS_TOPIC, {
+        key: outboxEvent.aggregateId,
+        headers: {
+          eventId: outboxEvent.id,
+          eventType: outboxEvent.eventType,
+        },
+        value: outboxEvent.payload,
+      }),
+    );
+    await this.balanceEventsOutboxRepository.markPublished(outboxEvent.id);
+  }
+
+  private getErrorMessage(error: unknown): string {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
