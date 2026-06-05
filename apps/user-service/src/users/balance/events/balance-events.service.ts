@@ -1,22 +1,46 @@
 import {
   Injectable,
   InternalServerErrorException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { Transactional } from 'typeorm-transactional';
 import { BalanceEventsOutboxRepository } from './balance-events-outbox.repository';
-import type { CreateEventOutboxInput } from './types';
+import {
+  BALANCE_EVENTS_OUTBOX_STATUS,
+  type BalanceEventType,
+  type CreateEventOutboxInput,
+} from './types';
 import { UsersService } from '../../users.service';
 import { BalanceEventsPayloadFactories } from './balance-events-payload-factories';
 import { CreateTransferSuccessEvent } from './types/balance-event-payload';
 
 @Injectable()
 export class BalanceEventsService {
+  private readonly logger = new Logger(BalanceEventsService.name);
+
   constructor(
     private readonly balanceEventsOutboxRepository: BalanceEventsOutboxRepository,
     private readonly usersService: UsersService,
   ) {}
 
   async createBalanceEventOutbox(input: CreateEventOutboxInput) {
+    this.validateSupportedEventType(input.eventType);
+
+    const aggregateId = this.getAggregateId(input);
+    const eventAlreadyExists =
+      await this.balanceEventsOutboxRepository.existsByEventTypeAndAggregateId(
+        input.eventType,
+        aggregateId,
+      );
+
+    if (eventAlreadyExists) {
+      this.logger.log(
+        `Skipping outbox insert for duplicate event aggregateId=${aggregateId} eventType=${input.eventType}`,
+      );
+      return;
+    }
+
     const eventPayload = await this.createBalanceEventPayload(input);
     await this.balanceEventsOutboxRepository.save({
       id: eventPayload.eventId,
@@ -28,16 +52,32 @@ export class BalanceEventsService {
   }
 
   async createBalanceEventPayload(input: CreateEventOutboxInput) {
-    if (!(input.eventType in BalanceEventsPayloadFactories)) {
-      throw new InternalServerErrorException(
-        `Notifications for ${input.eventType} event are not supported yet!`,
-      );
-    }
-
     switch (input.eventType) {
       case 'transfer.success':
         return await this.createTransferSuccessPayload(input);
     }
+  }
+
+  @Transactional()
+  async claimPendingBatch(limit: number) {
+    const pendingBatch =
+      await this.balanceEventsOutboxRepository.findPendingForUpdate(limit);
+
+    if (!pendingBatch.length) {
+      return [];
+    }
+
+    const lockedAt = new Date();
+    await this.balanceEventsOutboxRepository.markAsPublishing(
+      pendingBatch.map((event) => event.id),
+      lockedAt,
+    );
+
+    return pendingBatch.map((event) => ({
+      ...event,
+      status: BALANCE_EVENTS_OUTBOX_STATUS.PUBLISHING,
+      lockedAt,
+    }));
   }
 
   private async createTransferSuccessPayload(
@@ -63,5 +103,20 @@ export class BalanceEventsService {
       senderUsername,
       recipientUsername,
     });
+  }
+
+  private validateSupportedEventType(eventType: BalanceEventType) {
+    if (!(eventType in BalanceEventsPayloadFactories)) {
+      throw new InternalServerErrorException(
+        `Notifications for ${eventType} events are not supported yet!`,
+      );
+    }
+  }
+
+  private getAggregateId(input: CreateEventOutboxInput) {
+    switch (input.eventType) {
+      case 'transfer.success':
+        return input.senderOperation.transferId;
+    }
   }
 }
