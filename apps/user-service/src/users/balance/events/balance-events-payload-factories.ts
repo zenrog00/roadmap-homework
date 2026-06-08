@@ -21,7 +21,6 @@ const TransferSuccessEventPayloadFactory: BalanceEventPayloadFactory = (
   eventType: input.eventType,
   createdAt: new Date(),
   amount: input.senderOperation.amount,
-  transferId: input.senderOperation.transferId,
   participants: {
     sender: {
       operationId: input.senderOperation.operationId,

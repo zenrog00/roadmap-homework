@@ -5,6 +5,8 @@ export {
   type BalanceEventPayload,
   type BalanceEventsOutboxStatus,
   type BalanceTransferSuccessEvent,
+  type BalanceTransferParticipant,
+  type BalanceTransferParticipants,
   type CreateTransferSuccessEvent,
   type CreateEventOutboxInput,
   type CreateSingleOperationSuccessEvent,

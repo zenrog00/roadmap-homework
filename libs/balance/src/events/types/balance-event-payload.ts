@@ -52,20 +52,19 @@ type BalanceEventPayloadBase<T extends BalanceEventType> = {
   amount: string;
 };
 
-interface BalanceTransferParticipant {
+export interface BalanceTransferParticipant {
   operationId: string;
   userId: string;
   username: string;
   resultBalance: string;
 }
 
-interface BalanceTransferParticipants {
+export interface BalanceTransferParticipants {
   sender: BalanceTransferParticipant;
   recipient: BalanceTransferParticipant;
 }
 
 export interface BalanceTransferSuccessEvent extends BalanceEventPayloadBase<'transfer.success'> {
-  transferId: string;
   participants: BalanceTransferParticipants;
 }
 
