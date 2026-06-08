@@ -6,7 +6,7 @@ import {
 } from '@nestjs/microservices';
 import { EnvironmentVariables } from 'apps/user-service/src/env';
 import {
-  createKafkaClient,
+  createKafkaClientOptions,
   createSharedKafkaTransportOptions,
 } from '@app/balance/events';
 
@@ -31,7 +31,7 @@ export class BalanceEventsClientConfigService implements ClientsModuleOptionsFac
       clientId,
     );
 
-    return createKafkaClient({
+    return createKafkaClientOptions({
       ...baseOptions,
       producerOnlyMode: true,
     });

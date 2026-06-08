@@ -1,4 +1,4 @@
-import { ClientProvider, KafkaOptions, Transport } from '@nestjs/microservices';
+import { KafkaOptions, Transport } from '@nestjs/microservices';
 
 export function createSharedKafkaTransportOptions(
   host: string,
@@ -15,9 +15,9 @@ export function createSharedKafkaTransportOptions(
   };
 }
 
-export function createKafkaClient(
+export function createKafkaClientOptions(
   options: KafkaOptions['options'],
-): ClientProvider {
+): KafkaOptions {
   return {
     transport: Transport.KAFKA,
     options,
