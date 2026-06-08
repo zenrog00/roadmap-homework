@@ -3,9 +3,12 @@ import { ConfigService } from '@nestjs/config';
 import {
   ClientProvider,
   ClientsModuleOptionsFactory,
-  Transport,
 } from '@nestjs/microservices';
 import { EnvironmentVariables } from 'apps/user-service/src/env';
+import {
+  createKafkaClient,
+  createSharedKafkaTransportOptions,
+} from '@app/balance/events';
 
 @Injectable()
 export class BalanceEventsClientConfigService implements ClientsModuleOptionsFactory {
@@ -14,24 +17,23 @@ export class BalanceEventsClientConfigService implements ClientsModuleOptionsFac
   ) {}
 
   createClientOptions(): ClientProvider {
-    return {
-      transport: Transport.KAFKA,
-      options: {
-        client: {
-          clientId: 'user-service-balance-events',
-          brokers: () => {
-            const kafkaHost = this.configService.get('KAFKA_HOST', {
-              infer: true,
-            });
-            const kafkaPort = this.configService.get('KAFKA_PORT', {
-              infer: true,
-            });
-            const kafkaBroker = `${kafkaHost}:${kafkaPort}`;
-            return [kafkaBroker];
-          },
-        },
-        producerOnlyMode: true,
-      },
-    };
+    const kafkaHost = this.configService.get('KAFKA_HOST', {
+      infer: true,
+    });
+    const kafkaPort = this.configService.get('KAFKA_PORT', {
+      infer: true,
+    });
+    const clientId = 'user-service-balance-events';
+
+    const baseOptions = createSharedKafkaTransportOptions(
+      kafkaHost,
+      kafkaPort,
+      clientId,
+    );
+
+    return createKafkaClient({
+      ...baseOptions,
+      producerOnlyMode: true,
+    });
   }
 }
