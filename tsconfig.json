@@ -40,6 +40,12 @@
       "@app/env/*": [
         "libs/env/src/*"
       ],
+      "@app/utils": [
+        "libs/utils/src"
+      ],
+      "@app/utils/*": [
+        "libs/utils/src/*"
+      ],
       "apps/notification-service/src/*": [
         "apps/notification-service/src/*"
       ],
