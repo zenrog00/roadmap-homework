@@ -10,10 +10,10 @@ import {
   BALANCE_EVENTS_OUTBOX_STATUS,
   type BalanceEventType,
   type CreateEventOutboxInput,
-} from './types';
+} from '@app/balance/events/types';
 import { UsersService } from '../../users.service';
 import { BalanceEventsPayloadFactories } from './balance-events-payload-factories';
-import { CreateTransferSuccessEvent } from './types/balance-event-payload';
+import { CreateTransferSuccessEvent } from '@app/balance/events/types';
 
 @Injectable()
 export class BalanceEventsService {

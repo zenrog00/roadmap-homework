@@ -3,8 +3,8 @@ import {
   BalanceEventPayload,
   BalanceEventType,
   CreateEventOutboxInput,
-} from './types';
-import { CreateTransferSuccessEvent } from './types/balance-event-payload';
+} from '@app/balance/events/types';
+import { CreateTransferSuccessEvent } from '@app/balance/events/types';
 
 type BalanceEventPayloadFactory = (
   input: CreateEventOutboxInput,

@@ -11,7 +11,7 @@ import {
   type BalanceEventPayload,
   type BalanceEventType,
   type BalanceEventsOutboxStatus,
-} from '../types';
+} from '@app/balance/events/types';
 
 function generateEventTypeCheckValues() {
   return `${Object.values(BALANCE_EVENT_TYPE)

@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { DataSource, Repository } from 'typeorm';
 import { BalanceEventsOutbox } from './entities';
-import { BALANCE_EVENTS_OUTBOX_STATUS, type BalanceEventType } from './types';
+import {
+  BALANCE_EVENTS_OUTBOX_STATUS,
+  type BalanceEventType,
+} from '@app/balance/events/types';
 
 // empty child class for future extension
 // and for matching project codestyle

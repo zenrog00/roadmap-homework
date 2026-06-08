@@ -14,14 +14,14 @@ import {
   type ApplyBalanceOperationInput,
   type SuccessfulBalanceOperation,
   type IdempotentBalanceOperationResult,
-} from './types';
+} from '@app/balance/types';
 import { BalanceRepository, BalanceOperationsRepository } from './repositories';
 import { UsersService } from '../users.service';
 import { Transactional } from 'typeorm-transactional';
 import { BalanceResponseDto } from './dtos';
 import { isDatabaseError, PostgresErrorCode } from '../../database/utils';
 import { BalanceEventsService } from './events/balance-events.service';
-import { BALANCE_EVENT_TYPE } from './events/types';
+import { BALANCE_EVENT_TYPE } from '@app/balance/events/types';
 
 @Injectable()
 export class BalanceService {
