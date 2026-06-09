@@ -32,4 +32,8 @@ export class EnvironmentVariables extends SharedEnvironmentVariables {
   @IsString()
   @IsNotEmpty()
   MONGO_ROOT_PASSWORD: string;
+
+  @IsString()
+  @IsNotEmpty()
+  MONGO_DB_NAME: string;
 }

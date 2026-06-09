@@ -21,9 +21,11 @@ export class MongooseConfigService implements MongooseOptionsFactory {
     const password = this.configService.get('MONGO_ROOT_PASSWORD', {
       infer: true,
     });
+    const dbName = this.configService.get('MONGO_DB_NAME', { infer: true });
 
     return {
       uri: `mongodb://${username}:${password}@${host}:${port}/`,
+      dbName,
     };
   }
 }
