@@ -28,6 +28,9 @@ async function bootstrap() {
     ...createKafkaClientOptions({
       ...baseKafkaOptions,
       consumer: { groupId: clientId },
+      run: {
+        autoCommit: false,
+      },
     }),
   });
 
