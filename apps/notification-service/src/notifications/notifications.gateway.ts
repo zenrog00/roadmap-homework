@@ -9,6 +9,7 @@ import { createJwtAuthMiddleware } from '../common/middlewares/jwt-auth.middlewa
 import { JwtService } from '@nestjs/jwt';
 import { AuthSocket } from '../common/utils/types';
 import { NotificationPayload } from '../utils/types';
+import { NotificationError } from './errors/notification.error';
 
 @WebSocketGateway({ namespace: 'notifications' })
 export class NotificationsGateway
@@ -42,27 +43,31 @@ export class NotificationsGateway
     const sockets = await this.server.in(room).fetchSockets();
 
     if (!sockets.length) {
-      throw new Error(`No active sockets in room ${room}`);
+      throw NotificationError.NoActiveSockets(room);
     }
 
     // consider delivery successful if at least one socket in the room
     // acknowledges the event within timeout
-    await Promise.any(
-      sockets.map(
-        (socket) =>
-          new Promise<void>((resolve, reject) => {
-            socket
-              .timeout(5000)
-              .emit(notificationType, payload, (error: Error | null) => {
-                if (error) {
-                  return reject(error);
-                }
+    try {
+      await Promise.any(
+        sockets.map(
+          (socket) =>
+            new Promise<void>((resolve, reject) => {
+              socket
+                .timeout(5000)
+                .emit(notificationType, payload, (error: Error | null) => {
+                  if (error) {
+                    return reject(error);
+                  }
 
-                resolve();
-              });
-          }),
-      ),
-    );
+                  resolve();
+                });
+            }),
+        ),
+      );
+    } catch {
+      throw NotificationError.AckTimeout(payload.notificationId, userId);
+    }
   }
 
   testNotification(userId: string) {
