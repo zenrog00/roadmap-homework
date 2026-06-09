@@ -8,6 +8,7 @@ import { BalanceNotificationFactories } from './balance-events-notification-fact
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { BalanceNotification, BalanceNotificationDocument } from './schemas';
+import { NotificationPayload } from '../utils/types';
 
 @Injectable()
 export class BalanceEventsService {
@@ -17,19 +18,19 @@ export class BalanceEventsService {
     private readonly balanceNotificationModel: Model<BalanceNotificationDocument>,
   ) {}
 
-  sendBalanceEventNotification(eventPayload: BalanceEventPayload) {
+  async sendBalanceEventNotification(eventPayload: BalanceEventPayload) {
     this.validateSupportedEventType(eventPayload.eventType);
 
     const notificationPayload =
       this.createBalanceNotificationPayload(eventPayload);
+    const notifications = Array.isArray(notificationPayload)
+      ? notificationPayload
+      : [notificationPayload];
 
-    if (Array.isArray(notificationPayload)) {
-      return notificationPayload.forEach((notification) =>
-        this.notificationsService.sendNotification(notification),
-      );
+    for (const notification of notifications) {
+      await this.saveNotificationDocument(notification, eventPayload);
+      this.notificationsService.sendNotification(notification);
     }
-
-    this.notificationsService.sendNotification(notificationPayload);
   }
 
   createBalanceNotificationPayload(eventPayload: BalanceEventPayload) {
@@ -45,12 +46,28 @@ export class BalanceEventsService {
   // make global event type factory for producer and consumer payload
   // so there would be guarantee that both producer and consumer exist for event type
   private validateSupportedEventType(eventType: BalanceEventType) {
-    void this.balanceNotificationModel;
-
     if (!(eventType in BalanceNotificationFactories)) {
       throw new InternalServerErrorException(
         `Notifications for ${eventType} events are not supported yet!`,
       );
     }
+  }
+
+  private async saveNotificationDocument(
+    notification: NotificationPayload,
+    eventPayload: BalanceEventPayload,
+  ) {
+    // using updateOne with upsert to have idempotency with nofificationId key
+    await this.balanceNotificationModel.updateOne(
+      { notificationId: notification.notificationId },
+      {
+        $setOnInsert: {
+          notificationId: notification.notificationId,
+          userId: notification.userId,
+          payload: eventPayload,
+        },
+      },
+      { upsert: true },
+    );
   }
 }

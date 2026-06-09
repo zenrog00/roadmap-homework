@@ -19,7 +19,7 @@ export class BalanceEventsController {
     @Payload() eventPayload: BalanceEventPayload,
     @Ctx() ctx: KafkaContext,
   ) {
-    this.balanceEventsService.sendBalanceEventNotification(eventPayload);
+    await this.balanceEventsService.sendBalanceEventNotification(eventPayload);
     await commitKafkaOffset(ctx);
   }
 }
