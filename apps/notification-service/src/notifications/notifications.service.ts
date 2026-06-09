@@ -6,7 +6,7 @@ import { NotificationPayload } from '../utils/types';
 export class NotificationsService {
   constructor(private readonly notificationsGateway: NotificationsGateway) {}
 
-  sendNotification(payload: NotificationPayload) {
-    this.notificationsGateway.send(payload);
+  async sendNotification(payload: NotificationPayload, requireAck = false) {
+    await this.notificationsGateway.send(payload, requireAck);
   }
 }

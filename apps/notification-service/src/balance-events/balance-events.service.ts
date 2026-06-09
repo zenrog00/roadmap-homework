@@ -41,9 +41,8 @@ export class BalanceEventsService {
         continue;
       }
 
-      // s
       try {
-        this.notificationsService.sendNotification(notification);
+        await this.notificationsService.sendNotification(notification, true);
         await this.markNotificationPublished(notification.notificationId);
       } catch (error) {
         await this.markNotificationPublishFailed(notification.notificationId);

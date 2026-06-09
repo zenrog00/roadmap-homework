@@ -30,10 +30,33 @@ export class NotificationsGateway
     console.log('connect', room);
   }
 
-  send(payload: NotificationPayload) {
+  async send(payload: NotificationPayload, requireAck = false): Promise<void> {
     const { userId, notificationType } = payload;
     const room = this.getRoomName(userId);
-    this.server.to(room).emit(notificationType, payload);
+
+    if (!requireAck) {
+      this.server.to(room).emit(notificationType, payload);
+      return;
+    }
+
+    const sockets = await this.server.in(room).fetchSockets();
+
+    if (!sockets.length) {
+      throw new Error(`No active sockets in room ${room}`);
+    }
+
+    await new Promise<void>((resolve, reject) => {
+      this.server
+        .to(room)
+        .timeout(5000)
+        .emit(notificationType, payload, (error: Error | null) => {
+          if (error) {
+            return reject(error);
+          }
+
+          resolve();
+        });
+    });
   }
 
   testNotification(userId: string) {
