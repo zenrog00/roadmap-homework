@@ -4,6 +4,7 @@ import { EnvironmentVariables } from './env/environment-variables';
 import { validateEnv } from '@app/env';
 import { NotificationsModule } from './notifications';
 import { AuthCoreModule } from '@app/auth';
+import { BalanceEventsModule } from './balance-events';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { AuthCoreModule } from '@app/auth';
     }),
     AuthCoreModule,
     NotificationsModule,
+    BalanceEventsModule,
   ],
 })
 export class AppModule {}
