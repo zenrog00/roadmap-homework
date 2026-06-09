@@ -45,18 +45,24 @@ export class NotificationsGateway
       throw new Error(`No active sockets in room ${room}`);
     }
 
-    await new Promise<void>((resolve, reject) => {
-      this.server
-        .to(room)
-        .timeout(5000)
-        .emit(notificationType, payload, (error: Error | null) => {
-          if (error) {
-            return reject(error);
-          }
+    // consider delivery successful if at least one socket in the room
+    // acknowledges the event within timeout
+    await Promise.any(
+      sockets.map(
+        (socket) =>
+          new Promise<void>((resolve, reject) => {
+            socket
+              .timeout(5000)
+              .emit(notificationType, payload, (error: Error | null) => {
+                if (error) {
+                  return reject(error);
+                }
 
-          resolve();
-        });
-    });
+                resolve();
+              });
+          }),
+      ),
+    );
   }
 
   testNotification(userId: string) {
