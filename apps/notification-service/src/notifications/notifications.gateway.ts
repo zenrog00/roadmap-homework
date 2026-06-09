@@ -8,6 +8,7 @@ import { Namespace } from 'socket.io';
 import { createJwtAuthMiddleware } from '../common/middlewares/jwt-auth.middleware';
 import { JwtService } from '@nestjs/jwt';
 import { AuthSocket } from '../common/utils/types';
+import { NotificationPayload } from '../utils/types';
 
 @WebSocketGateway({ namespace: 'notifications' })
 export class NotificationsGateway
@@ -27,6 +28,12 @@ export class NotificationsGateway
     const room = this.getRoomName(userId);
     await client.join(room);
     console.log('connect', room);
+  }
+
+  send(payload: NotificationPayload) {
+    const { userId, notificationType } = payload;
+    const room = this.getRoomName(userId);
+    this.server.to(room).emit(notificationType, payload);
   }
 
   testNotification(userId: string) {
