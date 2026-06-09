@@ -1,6 +1,7 @@
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { NotificationsService } from '../notifications/notifications.service';
 import {
+  BALANCE_EVENTS_OUTBOX_STATUS,
   BalanceEventPayload,
   BalanceEventType,
 } from '@app/balance/events/types';
@@ -29,7 +30,25 @@ export class BalanceEventsService {
 
     for (const notification of notifications) {
       await this.saveNotificationDocument(notification, eventPayload);
-      this.notificationsService.sendNotification(notification);
+
+      const isClaimed = await this.claimPendingNotification(
+        notification.notificationId,
+      );
+
+      // notification can already be in publishing/published status because of
+      // retries or parallel consumers, so only the claimer should send it
+      if (!isClaimed) {
+        continue;
+      }
+
+      // s
+      try {
+        this.notificationsService.sendNotification(notification);
+        await this.markNotificationPublished(notification.notificationId);
+      } catch (error) {
+        await this.markNotificationPublishFailed(notification.notificationId);
+        throw error;
+      }
     }
   }
 
@@ -68,6 +87,55 @@ export class BalanceEventsService {
         },
       },
       { upsert: true },
+    );
+  }
+
+  private async claimPendingNotification(notificationId: string) {
+    const claimResult = await this.balanceNotificationModel.updateOne(
+      {
+        notificationId,
+        status: BALANCE_EVENTS_OUTBOX_STATUS.PENDING,
+      },
+      {
+        $set: {
+          status: BALANCE_EVENTS_OUTBOX_STATUS.PUBLISHING,
+          lockedAt: new Date(),
+        },
+      },
+    );
+
+    return claimResult.modifiedCount > 0;
+  }
+
+  private async markNotificationPublished(notificationId: string) {
+    await this.balanceNotificationModel.updateOne(
+      {
+        notificationId,
+        status: BALANCE_EVENTS_OUTBOX_STATUS.PUBLISHING,
+      },
+      {
+        $set: {
+          status: BALANCE_EVENTS_OUTBOX_STATUS.PUBLISHED,
+          publishedAt: new Date(),
+          lockedAt: null,
+        },
+      },
+    );
+  }
+
+  private async markNotificationPublishFailed(notificationId: string) {
+    await this.balanceNotificationModel.updateOne(
+      {
+        notificationId,
+        status: BALANCE_EVENTS_OUTBOX_STATUS.PUBLISHING,
+      },
+      {
+        $set: {
+          status: BALANCE_EVENTS_OUTBOX_STATUS.PENDING,
+          lockedAt: null,
+        },
+        $inc: { attempts: 1 },
+      },
     );
   }
 }
