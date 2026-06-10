@@ -45,3 +45,4 @@ export const BalanceNotificationSchema =
   SchemaFactory.createForClass(BalanceNotification);
 
 BalanceNotificationSchema.index({ status: 1, createdAt: 1 });
+BalanceNotificationSchema.index({ status: 1, lockedAt: 1 });

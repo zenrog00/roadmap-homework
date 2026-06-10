@@ -1,23 +1,35 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import {
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+} from '@nestjs/common';
 import { NotificationsService } from '../notifications/notifications.service';
 import {
-  BALANCE_EVENTS_OUTBOX_STATUS,
   BalanceEventPayload,
   BalanceEventType,
 } from '@app/balance/events/types';
 import { BalanceNotificationFactories } from './balance-events-notification-factories';
-import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
-import { BalanceNotification, BalanceNotificationDocument } from './schemas';
-import { NotificationPayload } from '../utils/types';
 import { NotificationError } from '../notifications/errors/notification.error';
+import { Cron } from '@nestjs/schedule';
+import {
+  BALANCE_NOTIFICATIONS_DELIVERY_CRON_PATTERN,
+  BALANCE_NOTIFICATIONS_STALE_LOCK_RELEASE_CRON_PATTERN,
+} from './balance-events.constants';
+import {
+  BalanceNotificationsRepository,
+  ClaimedBalanceNotification,
+} from './balance-notifications.repository';
 
 @Injectable()
 export class BalanceEventsService {
+  private readonly logger = new Logger(BalanceEventsService.name);
+  private readonly batchSize = 100;
+  private readonly staleLockTimeoutMs = 60 * 1000;
+  private isPublishingRunning = false;
+
   constructor(
     private readonly notificationsService: NotificationsService,
-    @InjectModel(BalanceNotification.name)
-    private readonly balanceNotificationModel: Model<BalanceNotificationDocument>,
+    private readonly balanceNotificationsRepository: BalanceNotificationsRepository,
   ) {}
 
   async sendBalanceEventNotification(eventPayload: BalanceEventPayload) {
@@ -29,26 +41,89 @@ export class BalanceEventsService {
       ? notificationPayload
       : [notificationPayload];
 
-    const results = await Promise.allSettled(
+    await Promise.all(
       notifications.map((notification) =>
-        this.processSingleNotification(notification, eventPayload),
+        this.balanceNotificationsRepository.upsertNotification(
+          notification,
+          eventPayload,
+        ),
       ),
     );
+  }
 
-    const fatalFailures = results.filter(
-      (result): result is PromiseRejectedResult => result.status === 'rejected',
-    );
+  @Cron(BALANCE_NOTIFICATIONS_DELIVERY_CRON_PATTERN, {
+    timeZone: 'Europe/Moscow',
+  })
+  private async processPendingNotifications() {
+    if (this.isPublishingRunning) {
+      this.logger.warn(
+        'Balance notifications delivery worker is still running; skipping this tick',
+      );
+      return;
+    }
 
-    if (fatalFailures.length) {
-      const fatalReasons: unknown[] = [];
+    this.isPublishingRunning = true;
 
-      for (const failure of fatalFailures) {
-        fatalReasons.push(failure.reason);
+    let processed = 0;
+    let published = 0;
+    let failed = 0;
+
+    try {
+      while (true) {
+        const notificationsBatch =
+          await this.balanceNotificationsRepository.claimPendingBatch(
+            this.batchSize,
+          );
+
+        if (!notificationsBatch.length) {
+          break;
+        }
+
+        const deliveryResults = await Promise.allSettled(
+          notificationsBatch.map((notification) =>
+            this.deliverClaimedNotification(notification),
+          ),
+        );
+
+        processed += notificationsBatch.length;
+
+        for (const result of deliveryResults) {
+          if (result.status === 'fulfilled') {
+            ++published;
+          } else {
+            ++failed;
+          }
+        }
+
+        if (notificationsBatch.length < this.batchSize) {
+          break;
+        }
       }
+    } finally {
+      this.isPublishingRunning = false;
+    }
 
-      throw new AggregateError(
-        fatalReasons,
-        'Multiple notification processing failures',
+    if (processed || failed) {
+      this.logger.log(`Balance notifications delivery job finished
+      processed: ${processed}
+      published: ${published}
+      failed: ${failed}`);
+    }
+  }
+
+  @Cron(BALANCE_NOTIFICATIONS_STALE_LOCK_RELEASE_CRON_PATTERN, {
+    timeZone: 'Europe/Moscow',
+  })
+  private async releaseStalePublishingLocks() {
+    const lockedBefore = new Date(Date.now() - this.staleLockTimeoutMs);
+    const releaseResult =
+      await this.balanceNotificationsRepository.releaseStalePublishingLocks(
+        lockedBefore,
+      );
+
+    if (releaseResult > 0) {
+      this.logger.warn(
+        `Released stale notification publishing locks: ${releaseResult}`,
       );
     }
   }
@@ -73,94 +148,32 @@ export class BalanceEventsService {
     }
   }
 
-  private async saveNotificationDocument(
-    notification: NotificationPayload,
-    eventPayload: BalanceEventPayload,
+  private async deliverClaimedNotification(
+    notification: ClaimedBalanceNotification,
   ) {
-    // using updateOne with upsert to have idempotency with nofificationId key
-    await this.balanceNotificationModel.updateOne(
-      { notificationId: notification.notificationId },
-      {
-        $setOnInsert: {
-          notificationId: notification.notificationId,
-          userId: notification.userId,
-          payload: eventPayload,
-        },
-      },
-      { upsert: true },
-    );
-  }
-
-  private async claimPendingNotification(notificationId: string) {
-    const claimResult = await this.balanceNotificationModel.updateOne(
-      {
-        notificationId,
-        status: BALANCE_EVENTS_OUTBOX_STATUS.PENDING,
-      },
-      {
-        $set: {
-          status: BALANCE_EVENTS_OUTBOX_STATUS.PUBLISHING,
-          lockedAt: new Date(),
-        },
-      },
-    );
-
-    return claimResult.modifiedCount > 0;
-  }
-
-  private async markNotificationPublished(notificationId: string) {
-    await this.balanceNotificationModel.updateOne(
-      {
-        notificationId,
-        status: BALANCE_EVENTS_OUTBOX_STATUS.PUBLISHING,
-      },
-      {
-        $set: {
-          status: BALANCE_EVENTS_OUTBOX_STATUS.PUBLISHED,
-          publishedAt: new Date(),
-          lockedAt: null,
-        },
-      },
-    );
-  }
-
-  private async markNotificationPublishFailed(notificationId: string) {
-    await this.balanceNotificationModel.updateOne(
-      {
-        notificationId,
-        status: BALANCE_EVENTS_OUTBOX_STATUS.PUBLISHING,
-      },
-      {
-        $set: {
-          status: BALANCE_EVENTS_OUTBOX_STATUS.PENDING,
-          lockedAt: null,
-        },
-        $inc: { attempts: 1 },
-      },
-    );
-  }
-
-  private async processSingleNotification(
-    notification: NotificationPayload,
-    eventPayload: BalanceEventPayload,
-  ) {
-    await this.saveNotificationDocument(notification, eventPayload);
-
-    const isClaimed = await this.claimPendingNotification(
+    const payload = this.getNotificationPayloadById(
+      notification.payload,
       notification.notificationId,
     );
 
-    // notification can already be in publishing/published status because of
-    // retries or parallel consumers, so only the claimer should send it
-    if (!isClaimed) {
-      return;
+    if (!payload) {
+      await this.balanceNotificationsRepository.markPublishFailed(
+        notification.notificationId,
+      );
+      throw new InternalServerErrorException(
+        `Notification payload not found for notificationId=${notification.notificationId}`,
+      );
     }
 
     try {
-      await this.notificationsService.sendNotification(notification, true);
-      await this.markNotificationPublished(notification.notificationId);
+      await this.notificationsService.sendNotification(payload, true);
+      await this.balanceNotificationsRepository.markPublished(
+        notification.notificationId,
+      );
     } catch (error) {
-      await this.markNotificationPublishFailed(notification.notificationId);
+      await this.balanceNotificationsRepository.markPublishFailed(
+        notification.notificationId,
+      );
 
       if (NotificationError.isRetryableDeliveryError(error)) {
         return;
@@ -168,5 +181,20 @@ export class BalanceEventsService {
 
       throw error;
     }
+  }
+
+  private getNotificationPayloadById(
+    eventPayload: BalanceEventPayload,
+    notificationId: string,
+  ) {
+    const notificationPayload =
+      this.createBalanceNotificationPayload(eventPayload);
+    const notifications = Array.isArray(notificationPayload)
+      ? notificationPayload
+      : [notificationPayload];
+
+    return notifications.find(
+      (notification) => notification.notificationId === notificationId,
+    );
   }
 }

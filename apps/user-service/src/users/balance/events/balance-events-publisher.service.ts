@@ -17,7 +17,7 @@ export class BalanceEventsPublisherService implements OnModuleInit {
   private readonly logger = new Logger(BalanceEventsPublisherService.name);
   private readonly batchSize = 100;
   private readonly staleLockTimeoutMs = 60 * 1000;
-  private isRunning = false;
+  private isPublishingRunning = false;
 
   constructor(
     @Inject(KAFKA_BALANCE_EVENTS_CLIENT)
@@ -32,14 +32,14 @@ export class BalanceEventsPublisherService implements OnModuleInit {
 
   @Cron(BALANCE_EVENTS_PUBLISHER_CRON_PATTERN, { timeZone: 'Europe/Moscow' })
   private async publishPendingOutboxEvents() {
-    if (this.isRunning) {
+    if (this.isPublishingRunning) {
       this.logger.warn(
         'Balance events outbox publisher is still running; skipping this tick',
       );
       return;
     }
 
-    this.isRunning = true;
+    this.isPublishingRunning = true;
 
     let processed = 0;
     let published = 0;
@@ -84,7 +84,7 @@ export class BalanceEventsPublisherService implements OnModuleInit {
         }
       }
     } finally {
-      this.isRunning = false;
+      this.isPublishingRunning = false;
     }
 
     if (processed || failed) {

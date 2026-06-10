@@ -7,6 +7,7 @@ import { AuthCoreModule } from '@app/auth';
 import { BalanceEventsModule } from './balance-events';
 import { MongooseModule } from '@nestjs/mongoose';
 import { MongooseConfigService } from './database/mongoose-config.service';
+import { ScheduleModule } from '@nestjs/schedule';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { MongooseConfigService } from './database/mongoose-config.service';
     MongooseModule.forRootAsync({
       useClass: MongooseConfigService,
     }),
+    ScheduleModule.forRoot(),
     AuthCoreModule,
     NotificationsModule,
     BalanceEventsModule,
