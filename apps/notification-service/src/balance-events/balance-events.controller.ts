@@ -9,6 +9,7 @@ import {
 import { type BalanceEventPayload } from '@app/balance/events/types';
 import { commitKafkaOffset } from '@app/utils';
 import { BalanceEventsService } from './balance-events.service';
+import { BalanceEventPayloadPipe } from './pipes/balance-event-payload.pipe';
 
 @Controller()
 export class BalanceEventsController {
@@ -16,7 +17,7 @@ export class BalanceEventsController {
 
   @EventPattern(KAFKA_BALANCE_EVENTS_TOPIC)
   async handleBalanceEvents(
-    @Payload() eventPayload: BalanceEventPayload,
+    @Payload(BalanceEventPayloadPipe) eventPayload: BalanceEventPayload,
     @Ctx() ctx: KafkaContext,
   ) {
     await this.balanceEventsService.sendBalanceEventNotification(eventPayload);

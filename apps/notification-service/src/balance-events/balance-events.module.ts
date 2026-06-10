@@ -4,6 +4,7 @@ import { BalanceEventsService } from './balance-events.service';
 import { MongooseModule } from '@nestjs/mongoose';
 import { BalanceNotification, BalanceNotificationSchema } from './schemas';
 import { BalanceNotificationsRepository } from './balance-notifications.repository';
+import { BalanceEventPayloadPipe } from './pipes/balance-event-payload.pipe';
 
 @Module({
   imports: [
@@ -12,6 +13,10 @@ import { BalanceNotificationsRepository } from './balance-notifications.reposito
     ]),
   ],
   controllers: [BalanceEventsController],
-  providers: [BalanceEventsService, BalanceNotificationsRepository],
+  providers: [
+    BalanceEventsService,
+    BalanceNotificationsRepository,
+    BalanceEventPayloadPipe,
+  ],
 })
 export class BalanceEventsModule {}
