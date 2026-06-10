@@ -10,10 +10,13 @@ import {
 } from '@app/balance/events/types';
 import { BalanceNotificationFactories } from './balance-events-notification-factories';
 import { NotificationError } from '../notifications/errors/notification.error';
+import { NotificationPayload } from '../utils/types';
 import { Cron } from '@nestjs/schedule';
 import {
+  BALANCE_NOTIFICATIONS_DELIVERY_BATCH_SIZE,
   BALANCE_NOTIFICATIONS_DELIVERY_CRON_PATTERN,
   BALANCE_NOTIFICATIONS_STALE_LOCK_RELEASE_CRON_PATTERN,
+  BALANCE_NOTIFICATIONS_STALE_LOCK_TIMEOUT_MS,
 } from './balance-events.constants';
 import {
   BalanceNotificationsRepository,
@@ -23,8 +26,10 @@ import {
 @Injectable()
 export class BalanceEventsService {
   private readonly logger = new Logger(BalanceEventsService.name);
-  private readonly batchSize = 100;
-  private readonly staleLockTimeoutMs = 60 * 1000;
+  private readonly batchSize: number =
+    BALANCE_NOTIFICATIONS_DELIVERY_BATCH_SIZE;
+  private readonly staleLockTimeoutMs: number =
+    BALANCE_NOTIFICATIONS_STALE_LOCK_TIMEOUT_MS;
   private isPublishingRunning = false;
 
   constructor(
@@ -41,14 +46,28 @@ export class BalanceEventsService {
       ? notificationPayload
       : [notificationPayload];
 
-    await Promise.all(
+    const results = await Promise.allSettled(
       notifications.map((notification) =>
-        this.balanceNotificationsRepository.upsertNotification(
-          notification,
-          eventPayload,
-        ),
+        this.processSingleNotification(notification, eventPayload),
       ),
     );
+
+    const fatalFailures = results.filter(
+      (result): result is PromiseRejectedResult => result.status === 'rejected',
+    );
+
+    if (fatalFailures.length) {
+      const fatalReasons: unknown[] = [];
+
+      for (const failure of fatalFailures) {
+        fatalReasons.push(failure.reason);
+      }
+
+      throw new AggregateError(
+        fatalReasons,
+        'Multiple notification processing failures',
+      );
+    }
   }
 
   @Cron(BALANCE_NOTIFICATIONS_DELIVERY_CRON_PATTERN, {
@@ -181,6 +200,32 @@ export class BalanceEventsService {
 
       throw error;
     }
+  }
+
+  private async processSingleNotification(
+    notification: NotificationPayload,
+    eventPayload: BalanceEventPayload,
+  ) {
+    await this.balanceNotificationsRepository.upsertNotification(
+      notification,
+      eventPayload,
+    );
+
+    const isClaimed =
+      await this.balanceNotificationsRepository.claimPendingNotification(
+        notification.notificationId,
+      );
+
+    // notification can already be in publishing/published status because of
+    // retries or parallel consumers, so only the claimer should send it
+    if (!isClaimed) {
+      return;
+    }
+
+    await this.deliverClaimedNotification({
+      notificationId: notification.notificationId,
+      payload: eventPayload,
+    });
   }
 
   private getNotificationPayloadById(

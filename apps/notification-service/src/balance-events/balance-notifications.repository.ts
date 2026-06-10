@@ -125,7 +125,7 @@ export class BalanceNotificationsRepository {
     return releaseResult.modifiedCount;
   }
 
-  private async claimPendingNotification(notificationId: string) {
+  async claimPendingNotification(notificationId: string) {
     const claimResult = await this.balanceNotificationModel.updateOne(
       {
         notificationId,
