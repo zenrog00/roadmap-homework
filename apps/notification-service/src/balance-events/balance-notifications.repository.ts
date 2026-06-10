@@ -46,6 +46,7 @@ export class BalanceNotificationsRepository {
     const pendingNotifications = await this.balanceNotificationModel
       .find({
         status: BALANCE_EVENTS_OUTBOX_STATUS.PENDING,
+        attempts: { $gt: 0 },
       })
       .sort({ createdAt: 1 })
       .limit(limit)
@@ -119,6 +120,7 @@ export class BalanceNotificationsRepository {
           status: BALANCE_EVENTS_OUTBOX_STATUS.PENDING,
           lockedAt: null,
         },
+        $inc: { attempts: 1 },
       },
     );
 
