@@ -29,11 +29,28 @@ export class BalanceEventsService {
       ? notificationPayload
       : [notificationPayload];
 
-    await Promise.all(
+    const results = await Promise.allSettled(
       notifications.map((notification) =>
         this.processSingleNotification(notification, eventPayload),
       ),
     );
+
+    const fatalFailures = results.filter(
+      (result): result is PromiseRejectedResult => result.status === 'rejected',
+    );
+
+    if (fatalFailures.length) {
+      const fatalReasons: unknown[] = [];
+
+      for (const failure of fatalFailures) {
+        fatalReasons.push(failure.reason);
+      }
+
+      throw new AggregateError(
+        fatalReasons,
+        'Multiple notification processing failures',
+      );
+    }
   }
 
   createBalanceNotificationPayload(eventPayload: BalanceEventPayload) {
