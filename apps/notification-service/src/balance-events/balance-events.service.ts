@@ -23,6 +23,8 @@ import {
   ClaimedBalanceNotification,
 } from './balance-notifications.repository';
 
+type DeliveryAttemptResult = 'published' | 'retryable';
+
 @Injectable()
 export class BalanceEventsService {
   private readonly logger = new Logger(BalanceEventsService.name);
@@ -85,6 +87,7 @@ export class BalanceEventsService {
 
     let processed = 0;
     let published = 0;
+    let retryable = 0;
     let failed = 0;
 
     try {
@@ -108,7 +111,11 @@ export class BalanceEventsService {
 
         for (const result of deliveryResults) {
           if (result.status === 'fulfilled') {
-            ++published;
+            if (result.value === 'published') {
+              ++published;
+            } else {
+              ++retryable;
+            }
           } else {
             ++failed;
           }
@@ -126,6 +133,7 @@ export class BalanceEventsService {
       this.logger.log(`Balance notifications delivery job finished
       processed: ${processed}
       published: ${published}
+      retryable: ${retryable}
       failed: ${failed}`);
     }
   }
@@ -169,7 +177,7 @@ export class BalanceEventsService {
 
   private async deliverClaimedNotification(
     notification: ClaimedBalanceNotification,
-  ) {
+  ): Promise<DeliveryAttemptResult> {
     const payload = this.getNotificationPayloadById(
       notification.payload,
       notification.notificationId,
@@ -189,13 +197,14 @@ export class BalanceEventsService {
       await this.balanceNotificationsRepository.markPublished(
         notification.notificationId,
       );
+      return 'published';
     } catch (error) {
       await this.balanceNotificationsRepository.markPublishFailed(
         notification.notificationId,
       );
 
       if (NotificationError.isRetryableDeliveryError(error)) {
-        return;
+        return 'retryable';
       }
 
       throw error;
