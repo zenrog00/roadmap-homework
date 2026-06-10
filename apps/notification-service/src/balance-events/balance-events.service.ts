@@ -10,6 +10,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
 import { BalanceNotification, BalanceNotificationDocument } from './schemas';
 import { NotificationPayload } from '../utils/types';
+import { NotificationError } from '../notifications/errors/notification.error';
 
 @Injectable()
 export class BalanceEventsService {
@@ -28,27 +29,11 @@ export class BalanceEventsService {
       ? notificationPayload
       : [notificationPayload];
 
-    for (const notification of notifications) {
-      await this.saveNotificationDocument(notification, eventPayload);
-
-      const isClaimed = await this.claimPendingNotification(
-        notification.notificationId,
-      );
-
-      // notification can already be in publishing/published status because of
-      // retries or parallel consumers, so only the claimer should send it
-      if (!isClaimed) {
-        continue;
-      }
-
-      try {
-        await this.notificationsService.sendNotification(notification, true);
-        await this.markNotificationPublished(notification.notificationId);
-      } catch (error) {
-        await this.markNotificationPublishFailed(notification.notificationId);
-        throw error;
-      }
-    }
+    await Promise.all(
+      notifications.map((notification) =>
+        this.processSingleNotification(notification, eventPayload),
+      ),
+    );
   }
 
   createBalanceNotificationPayload(eventPayload: BalanceEventPayload) {
@@ -136,5 +121,35 @@ export class BalanceEventsService {
         $inc: { attempts: 1 },
       },
     );
+  }
+
+  private async processSingleNotification(
+    notification: NotificationPayload,
+    eventPayload: BalanceEventPayload,
+  ) {
+    await this.saveNotificationDocument(notification, eventPayload);
+
+    const isClaimed = await this.claimPendingNotification(
+      notification.notificationId,
+    );
+
+    // notification can already be in publishing/published status because of
+    // retries or parallel consumers, so only the claimer should send it
+    if (!isClaimed) {
+      return;
+    }
+
+    try {
+      await this.notificationsService.sendNotification(notification, true);
+      await this.markNotificationPublished(notification.notificationId);
+    } catch (error) {
+      await this.markNotificationPublishFailed(notification.notificationId);
+
+      if (NotificationError.isRetryableDeliveryError(error)) {
+        return;
+      }
+
+      throw error;
+    }
   }
 }
