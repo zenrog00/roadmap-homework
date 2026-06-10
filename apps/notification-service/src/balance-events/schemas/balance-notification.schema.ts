@@ -20,6 +20,9 @@ export class BalanceNotification {
   @Prop({ type: Object, required: true })
   payload: BalanceEventPayload;
 
+  @Prop({ required: true })
+  message: string;
+
   @Prop({ type: Number, required: true, default: 0, min: 0 })
   attempts: number;
 

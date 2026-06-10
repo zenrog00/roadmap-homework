@@ -11,10 +11,10 @@ import {
   type BalanceNotificationDocument,
 } from './schemas';
 
-export interface ClaimedBalanceNotification {
-  notificationId: string;
-  payload: BalanceEventPayload;
-}
+export type ClaimedBalanceNotification = Pick<
+  BalanceNotification,
+  'notificationId' | 'payload' | 'message'
+>;
 
 @Injectable()
 export class BalanceNotificationsRepository {
@@ -34,6 +34,7 @@ export class BalanceNotificationsRepository {
           notificationId: notification.notificationId,
           userId: notification.userId,
           payload: eventPayload,
+          message: notification.message,
         },
       },
       { upsert: true },
@@ -71,6 +72,7 @@ export class BalanceNotificationsRepository {
       claimedNotifications.push({
         notificationId: notification.notificationId,
         payload: notification.payload,
+        message: notification.message,
       });
     }
 

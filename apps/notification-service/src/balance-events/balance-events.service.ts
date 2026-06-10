@@ -177,22 +177,12 @@ export class BalanceEventsService {
 
   private async deliverClaimedNotification(
     notification: ClaimedBalanceNotification,
+    payloadOverride?: NotificationPayload,
   ): Promise<DeliveryAttemptResult> {
-    const payload = this.getNotificationPayloadById(
-      notification.payload,
-      notification.notificationId,
-    );
-
-    if (!payload) {
-      await this.balanceNotificationsRepository.markPublishFailed(
-        notification.notificationId,
-      );
-      throw new InternalServerErrorException(
-        `Notification payload not found for notificationId=${notification.notificationId}`,
-      );
-    }
-
     try {
+      const payload = payloadOverride
+        ? payloadOverride
+        : this.buildNotificationPayloadFromStoredEvent(notification);
       await this.notificationsService.sendNotification(payload, true);
       await this.balanceNotificationsRepository.markPublished(
         notification.notificationId,
@@ -231,24 +221,39 @@ export class BalanceEventsService {
       return;
     }
 
-    await this.deliverClaimedNotification({
-      notificationId: notification.notificationId,
-      payload: eventPayload,
-    });
+    await this.deliverClaimedNotification(
+      {
+        notificationId: notification.notificationId,
+        payload: eventPayload,
+        message: notification.message,
+      },
+      notification,
+    );
   }
 
-  private getNotificationPayloadById(
-    eventPayload: BalanceEventPayload,
-    notificationId: string,
-  ) {
+  private buildNotificationPayloadFromStoredEvent(
+    notification: ClaimedBalanceNotification,
+  ): NotificationPayload {
+    const { payload: eventPayload, notificationId, message } = notification;
     const notificationPayload =
       this.createBalanceNotificationPayload(eventPayload);
     const notifications = Array.isArray(notificationPayload)
       ? notificationPayload
       : [notificationPayload];
-
-    return notifications.find(
-      (notification) => notification.notificationId === notificationId,
+    const generatedPayload = notifications.find(
+      (item) => item.notificationId === notificationId,
     );
+
+    if (!generatedPayload) {
+      throw new InternalServerErrorException(
+        `Notification payload not found for notificationId=${notificationId}`,
+      );
+    }
+
+    return {
+      ...generatedPayload,
+      // keep original persisted text on retries instead of regenerating message
+      message,
+    };
   }
 }
