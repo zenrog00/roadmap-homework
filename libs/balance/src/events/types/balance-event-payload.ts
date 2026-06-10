@@ -5,6 +5,14 @@ import {
   type BalanceOperationResult,
 } from '../../types';
 import type { SuccessfulBalanceOperation } from '../../types';
+import { Type } from 'class-transformer';
+import {
+  Equals,
+  IsDate,
+  IsNotEmpty,
+  IsString,
+  ValidateNested,
+} from 'class-validator';
 
 // for the sake of simplicity in the pet project homework
 // current balance events support only transfer success
@@ -38,33 +46,64 @@ export const BALANCE_EVENTS_OUTBOX_STATUS = {
 export type BalanceEventsOutboxStatus =
   (typeof BALANCE_EVENTS_OUTBOX_STATUS)[keyof typeof BALANCE_EVENTS_OUTBOX_STATUS];
 
+// class-based contracts are the single source of truth for payload
+// typing and runtime validation in consumers
+export class BalanceTransferParticipant {
+  @IsString()
+  @IsNotEmpty()
+  operationId: string;
+
+  @IsString()
+  @IsNotEmpty()
+  userId: string;
+
+  @IsString()
+  @IsNotEmpty()
+  username: string;
+
+  @IsString()
+  @IsNotEmpty()
+  resultBalance: string;
+}
+
+export class BalanceTransferParticipants {
+  @ValidateNested()
+  @Type(() => BalanceTransferParticipant)
+  sender: BalanceTransferParticipant;
+
+  @ValidateNested()
+  @Type(() => BalanceTransferParticipant)
+  recipient: BalanceTransferParticipant;
+}
+
 // BalanceEventPayload stores full snapshot of message
 // that will be sent through message broker
 // including duplicates of other columns
 // to keep full exact payload for historicity, to support future versioning
 // and to prevent data mismatches when for example username of participants
 // changes between balance operation and event publishing
-type BalanceEventPayloadBase<T extends BalanceEventType> = {
+export class BalanceTransferSuccessEvent {
+  @IsString()
+  @IsNotEmpty()
   eventId: string;
+
+  @IsString()
+  @IsNotEmpty()
   aggregateId: string;
-  eventType: T;
+
+  @Equals(BALANCE_EVENT_TYPE.TRANSFER_SUCCESS)
+  eventType: 'transfer.success';
+
+  @Type(() => Date)
+  @IsDate()
   createdAt: Date;
+
+  @IsString()
+  @IsNotEmpty()
   amount: string;
-};
 
-export interface BalanceTransferParticipant {
-  operationId: string;
-  userId: string;
-  username: string;
-  resultBalance: string;
-}
-
-export interface BalanceTransferParticipants {
-  sender: BalanceTransferParticipant;
-  recipient: BalanceTransferParticipant;
-}
-
-export interface BalanceTransferSuccessEvent extends BalanceEventPayloadBase<'transfer.success'> {
+  @ValidateNested()
+  @Type(() => BalanceTransferParticipants)
   participants: BalanceTransferParticipants;
 }
 
