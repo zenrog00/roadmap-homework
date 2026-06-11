@@ -71,6 +71,7 @@ export class BalanceEventsController {
       sourceOffset: offset,
       errorCode: this.classifyDlqErrorCode(error),
       errorMessage: this.getErrorMessage(error),
+      validationErrors: this.extractValidationErrors(error),
       originalPayload: rawPayload,
     });
 
@@ -96,5 +97,16 @@ export class BalanceEventsController {
     }
 
     return BALANCE_EVENTS_DLQ_ERROR_CODE.VALIDATION_ERROR;
+  }
+
+  private extractValidationErrors(error: unknown): string[] | undefined {
+    if (
+      error instanceof BalanceEventsConsumeError &&
+      error.code === BALANCE_EVENTS_CONSUME_ERROR_CODE.VALIDATION_ERROR
+    ) {
+      return error.validationErrors;
+    }
+
+    return undefined;
   }
 }

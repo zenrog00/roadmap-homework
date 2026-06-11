@@ -13,6 +13,7 @@ export class BalanceEventsConsumeError extends BadRequestException {
   constructor(
     public readonly code: BalanceEventsConsumeErrorCode,
     message: string,
+    public readonly validationErrors?: string[],
   ) {
     super(message);
     this.name = 'BalanceEventsConsumeError';
@@ -32,10 +33,11 @@ export class BalanceEventsConsumeError extends BadRequestException {
     );
   }
 
-  static ValidationError() {
+  static ValidationError(validationErrors: string[]) {
     return new BalanceEventsConsumeError(
       BALANCE_EVENTS_CONSUME_ERROR_CODE.VALIDATION_ERROR,
       'Invalid balance transfer event payload schema.',
+      validationErrors,
     );
   }
 

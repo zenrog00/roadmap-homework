@@ -1,6 +1,6 @@
 import { Injectable, PipeTransform } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
-import { validate } from 'class-validator';
+import { validate, ValidationError } from 'class-validator';
 import {
   BALANCE_EVENT_TYPE,
   type BalanceEventType,
@@ -58,7 +58,9 @@ export class BalanceEventPayloadPipe implements PipeTransform {
       forbidUnknownValues: true,
     });
     if (errors.length > 0) {
-      throw BalanceEventsConsumeError.ValidationError();
+      throw BalanceEventsConsumeError.ValidationError(
+        this.flattenValidationErrors(errors),
+      );
     }
 
     return instance;
@@ -72,5 +74,32 @@ export class BalanceEventPayloadPipe implements PipeTransform {
     eventType: string,
   ): eventType is keyof typeof BALANCE_EVENT_PAYLOAD_CLASS_BY_TYPE {
     return eventType in BALANCE_EVENT_PAYLOAD_CLASS_BY_TYPE;
+  }
+
+  private flattenValidationErrors(
+    errors: ValidationError[],
+    parentPath?: string,
+  ): string[] {
+    const flattened: string[] = [];
+
+    for (const error of errors) {
+      const currentPath = parentPath
+        ? `${parentPath}.${error.property}`
+        : error.property;
+
+      if (error.constraints) {
+        for (const message of Object.values(error.constraints)) {
+          flattened.push(`${currentPath}: ${message}`);
+        }
+      }
+
+      if (error.children?.length) {
+        flattened.push(
+          ...this.flattenValidationErrors(error.children, currentPath),
+        );
+      }
+    }
+
+    return flattened;
   }
 }

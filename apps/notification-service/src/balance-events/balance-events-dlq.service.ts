@@ -19,6 +19,7 @@ export interface PublishDlqInput {
   sourceOffset: string;
   errorCode: BalanceEventsDlqErrorCode;
   errorMessage: string;
+  validationErrors?: string[];
   originalPayload: unknown;
 }
 
@@ -58,6 +59,7 @@ export class BalanceEventsDlqService implements OnModuleInit {
       sourceOffset: input.sourceOffset,
       errorCode: input.errorCode,
       errorMessage: input.errorMessage,
+      validationErrors: input.validationErrors,
       failedAt: new Date().toISOString(),
       originalPayload: input.originalPayload,
     };
