@@ -1,3 +1,6 @@
+export const KAFKA_BALANCE_EVENTS_DLQ_CLIENT =
+  'KAFKA_BALANCE_EVENTS_DLQ_CLIENT';
+
 // every 5 seconds
 export const BALANCE_NOTIFICATIONS_DELIVERY_CRON_PATTERN = '*/5 * * * * *';
 // every 30 seconds

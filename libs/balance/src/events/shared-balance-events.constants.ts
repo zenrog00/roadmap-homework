@@ -11,3 +11,6 @@ dotenv.config();
 // env variable in validated on startup
 export const KAFKA_BALANCE_EVENTS_TOPIC =
   process.env['KAFKA_BALANCE_EVENTS_TOPIC'];
+
+export const KAFKA_BALANCE_EVENTS_DLQ_TOPIC =
+  process.env['KAFKA_BALANCE_EVENTS_DLQ_TOPIC'];

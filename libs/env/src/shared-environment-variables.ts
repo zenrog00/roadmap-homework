@@ -29,4 +29,8 @@ export class SharedEnvironmentVariables {
   @IsString()
   @IsNotEmpty()
   KAFKA_BALANCE_EVENTS_TOPIC: string;
+
+  @IsString()
+  @IsNotEmpty()
+  KAFKA_BALANCE_EVENTS_DLQ_TOPIC: string;
 }
