@@ -4,10 +4,20 @@ import { firstValueFrom } from 'rxjs';
 import { KAFKA_BALANCE_EVENTS_DLQ_TOPIC } from '@app/balance/events';
 import { KAFKA_BALANCE_EVENTS_DLQ_CLIENT } from './balance-events.constants';
 
+export const BALANCE_EVENTS_DLQ_ERROR_CODE = {
+  VALIDATION_ERROR: 'VALIDATION_ERROR',
+  UNSUPPORTED_EVENT_TYPE: 'UNSUPPORTED_EVENT_TYPE',
+  INVALID_PAYLOAD_SHAPE: 'INVALID_PAYLOAD_SHAPE',
+} as const;
+
+export type BalanceEventsDlqErrorCode =
+  (typeof BALANCE_EVENTS_DLQ_ERROR_CODE)[keyof typeof BALANCE_EVENTS_DLQ_ERROR_CODE];
+
 export interface PublishDlqInput {
   sourceTopic: string;
   sourcePartition: number;
   sourceOffset: string;
+  errorCode: BalanceEventsDlqErrorCode;
   errorMessage: string;
   originalPayload: unknown;
 }
@@ -46,6 +56,7 @@ export class BalanceEventsDlqService implements OnModuleInit {
       sourceTopic: input.sourceTopic,
       sourcePartition: input.sourcePartition,
       sourceOffset: input.sourceOffset,
+      errorCode: input.errorCode,
       errorMessage: input.errorMessage,
       failedAt: new Date().toISOString(),
       originalPayload: input.originalPayload,

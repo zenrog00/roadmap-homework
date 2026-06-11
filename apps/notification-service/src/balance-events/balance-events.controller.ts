@@ -1,5 +1,5 @@
 import { KAFKA_BALANCE_EVENTS_TOPIC } from '@app/balance/events';
-import { BadRequestException, Controller, Logger } from '@nestjs/common';
+import { Controller, Logger } from '@nestjs/common';
 import {
   Ctx,
   EventPattern,
@@ -9,7 +9,15 @@ import {
 import { commitKafkaOffset, getKafkaContextMetadata } from '@app/utils/kafka';
 import { BalanceEventsService } from './balance-events.service';
 import { BalanceEventPayloadPipe } from './pipes/balance-event-payload.pipe';
-import { BalanceEventsDlqService } from './balance-events-dlq.service';
+import {
+  BALANCE_EVENTS_DLQ_ERROR_CODE,
+  BalanceEventsDlqErrorCode,
+  BalanceEventsDlqService,
+} from './balance-events-dlq.service';
+import {
+  BALANCE_EVENTS_CONSUME_ERROR_CODE,
+  BalanceEventsConsumeError,
+} from './balance-events-consume.error';
 
 @Controller()
 export class BalanceEventsController {
@@ -43,7 +51,7 @@ export class BalanceEventsController {
   }
 
   private isNonRetryableError(error: unknown) {
-    return error instanceof BadRequestException;
+    return BalanceEventsConsumeError.isNonRetryable(error);
   }
 
   private getErrorMessage(error: unknown) {
@@ -61,6 +69,7 @@ export class BalanceEventsController {
       sourceTopic: topic,
       sourcePartition: partition,
       sourceOffset: offset,
+      errorCode: this.classifyDlqErrorCode(error),
       errorMessage: this.getErrorMessage(error),
       originalPayload: rawPayload,
     });
@@ -69,5 +78,23 @@ export class BalanceEventsController {
     this.logger.warn(
       `Moved balance event to DLQ topic=${topic} partition=${partition} offset=${offset}`,
     );
+  }
+
+  private classifyDlqErrorCode(error: unknown): BalanceEventsDlqErrorCode {
+    if (
+      error instanceof BalanceEventsConsumeError &&
+      error.code === BALANCE_EVENTS_CONSUME_ERROR_CODE.INVALID_PAYLOAD_SHAPE
+    ) {
+      return BALANCE_EVENTS_DLQ_ERROR_CODE.INVALID_PAYLOAD_SHAPE;
+    }
+
+    if (
+      error instanceof BalanceEventsConsumeError &&
+      error.code === BALANCE_EVENTS_CONSUME_ERROR_CODE.UNSUPPORTED_EVENT_TYPE
+    ) {
+      return BALANCE_EVENTS_DLQ_ERROR_CODE.UNSUPPORTED_EVENT_TYPE;
+    }
+
+    return BALANCE_EVENTS_DLQ_ERROR_CODE.VALIDATION_ERROR;
   }
 }

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, PipeTransform } from '@nestjs/common';
+import { Injectable, PipeTransform } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import {
@@ -7,6 +7,7 @@ import {
   type BalanceEventPayload,
   BalanceTransferSuccessEvent,
 } from '@app/balance/events/types';
+import { BalanceEventsConsumeError } from '../balance-events-consume.error';
 
 type BalanceEventLike = {
   eventType?: unknown;
@@ -23,18 +24,20 @@ const BALANCE_EVENT_PAYLOAD_CLASS_BY_TYPE = {
 export class BalanceEventPayloadPipe implements PipeTransform {
   async transform(value: unknown) {
     if (!this.isObject(value)) {
-      throw new BadRequestException('Balance event payload must be an object.');
+      throw BalanceEventsConsumeError.InvalidPayloadShape(
+        'Balance event payload must be an object.',
+      );
     }
 
     const { eventType } = value as BalanceEventLike;
     if (typeof eventType !== 'string') {
-      throw new BadRequestException('Balance event type must be a string.');
+      throw BalanceEventsConsumeError.InvalidPayloadShape(
+        'Balance event type must be a string.',
+      );
     }
 
     if (!this.isSupportedEventType(eventType)) {
-      throw new BadRequestException(
-        `Unsupported balance event type: ${String(eventType)}`,
-      );
+      throw BalanceEventsConsumeError.UnsupportedEventType(String(eventType));
     }
 
     const EventPayloadClass = BALANCE_EVENT_PAYLOAD_CLASS_BY_TYPE[eventType];
@@ -55,9 +58,7 @@ export class BalanceEventPayloadPipe implements PipeTransform {
       forbidUnknownValues: true,
     });
     if (errors.length > 0) {
-      throw new BadRequestException(
-        'Invalid balance transfer event payload schema.',
-      );
+      throw BalanceEventsConsumeError.ValidationError();
     }
 
     return instance;
