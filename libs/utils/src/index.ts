@@ -1,1 +1,5 @@
-export { commitKafkaOffset } from './kafka';
+export {
+  commitKafkaOffset,
+  getKafkaContextMetadata,
+  type KafkaContextMetadata,
+} from './kafka';
