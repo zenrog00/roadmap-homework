@@ -2,22 +2,16 @@ import { Inject, Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ClientKafka } from '@nestjs/microservices';
 import { firstValueFrom } from 'rxjs';
 import { KAFKA_BALANCE_EVENTS_DLQ_TOPIC } from '@app/balance/events';
+import { getErrorMessage } from '@app/utils';
 import { KAFKA_BALANCE_EVENTS_DLQ_CLIENT } from './balance-events.constants';
-
-export const BALANCE_EVENTS_DLQ_ERROR_CODE = {
-  VALIDATION_ERROR: 'VALIDATION_ERROR',
-  UNSUPPORTED_EVENT_TYPE: 'UNSUPPORTED_EVENT_TYPE',
-  INVALID_PAYLOAD_SHAPE: 'INVALID_PAYLOAD_SHAPE',
-} as const;
-
-export type BalanceEventsDlqErrorCode =
-  (typeof BALANCE_EVENTS_DLQ_ERROR_CODE)[keyof typeof BALANCE_EVENTS_DLQ_ERROR_CODE];
+import { extractEventMetadata } from '../utils/event-metadata';
+import { type BalanceEventsErrorCode } from './balance-events-consume.error';
 
 export interface PublishDlqInput {
   sourceTopic: string;
   sourcePartition: number;
   sourceOffset: string;
-  errorCode: BalanceEventsDlqErrorCode;
+  errorCode: BalanceEventsErrorCode;
   errorMessage: string;
   validationErrors?: string[];
   originalPayload: unknown;
@@ -26,6 +20,7 @@ export interface PublishDlqInput {
 @Injectable()
 export class BalanceEventsDlqService implements OnModuleInit {
   private readonly logger = new Logger(BalanceEventsDlqService.name);
+  private dlqPublishedTotal = 0;
 
   constructor(
     @Inject(KAFKA_BALANCE_EVENTS_DLQ_CLIENT)
@@ -33,22 +28,42 @@ export class BalanceEventsDlqService implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
+    this.logger.log(
+      'Connecting Kafka DLQ producer client=notification-service-balance-events-dlq',
+    );
     await this.kafkaClient.connect();
+    this.logger.log(
+      'Kafka DLQ producer connected client=notification-service-balance-events-dlq',
+    );
   }
 
   async publish(input: PublishDlqInput) {
     const payload = this.createDlqPayload(input);
+    const eventMetadata = extractEventMetadata(payload.originalPayload);
 
-    await firstValueFrom(
-      this.kafkaClient.emit(KAFKA_BALANCE_EVENTS_DLQ_TOPIC, {
-        key: this.extractEventId(payload.originalPayload) ?? input.sourceOffset,
-        headers: {
-          sourceTopic: input.sourceTopic,
-          sourcePartition: String(input.sourcePartition),
-          sourceOffset: input.sourceOffset,
-        },
-        value: payload,
-      }),
+    try {
+      await firstValueFrom(
+        this.kafkaClient.emit(KAFKA_BALANCE_EVENTS_DLQ_TOPIC, {
+          key:
+            this.extractEventId(payload.originalPayload) ?? input.sourceOffset,
+          headers: {
+            sourceTopic: input.sourceTopic,
+            sourcePartition: String(input.sourcePartition),
+            sourceOffset: input.sourceOffset,
+          },
+          value: payload,
+        }),
+      );
+    } catch (error) {
+      this.logger.error(
+        `Failed to publish balance event to DLQ topic=${input.sourceTopic} partition=${input.sourcePartition} offset=${input.sourceOffset} eventType=${eventMetadata.eventType} eventId=${eventMetadata.eventId} errorCode=${input.errorCode} error=${getErrorMessage(error)}`,
+      );
+      throw error;
+    }
+
+    this.dlqPublishedTotal += 1;
+    this.logger.warn(
+      `Published balance event to DLQ topic=${input.sourceTopic} partition=${input.sourcePartition} offset=${input.sourceOffset} eventType=${eventMetadata.eventType} eventId=${eventMetadata.eventId} errorCode=${input.errorCode} balance_events_dlq_published_total=${this.dlqPublishedTotal}`,
     );
   }
 
