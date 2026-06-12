@@ -9,7 +9,6 @@ import {
   BalanceEventType,
 } from '@app/balance/events/types';
 import { BalanceNotificationFactories } from './balance-events-notification-factories';
-import { NotificationError } from '../notifications/errors/notification.error';
 import { NotificationPayload } from '../utils/types';
 import { Cron } from '@nestjs/schedule';
 import {
@@ -86,9 +85,11 @@ export class BalanceEventsService {
     this.isPublishingRunning = true;
 
     let processed = 0;
-    let published = 0;
-    let retryable = 0;
-    let failed = 0;
+    const deliveryStats = {
+      published: 0,
+      retryable: 0,
+      failed: 0,
+    };
 
     try {
       while (true) {
@@ -100,6 +101,9 @@ export class BalanceEventsService {
         if (!notificationsBatch.length) {
           break;
         }
+        this.logger.log(
+          `Claimed balance notifications batch claimed=${notificationsBatch.length}`,
+        );
 
         const deliveryResults = await Promise.allSettled(
           notificationsBatch.map((notification) =>
@@ -111,14 +115,11 @@ export class BalanceEventsService {
 
         for (const result of deliveryResults) {
           if (result.status === 'fulfilled') {
-            if (result.value === 'published') {
-              ++published;
-            } else {
-              ++retryable;
-            }
-          } else {
-            ++failed;
+            ++deliveryStats[result.value];
+            continue;
           }
+
+          ++deliveryStats.failed;
         }
 
         if (notificationsBatch.length < this.batchSize) {
@@ -129,12 +130,12 @@ export class BalanceEventsService {
       this.isPublishingRunning = false;
     }
 
-    if (processed || failed) {
+    if (processed || deliveryStats.failed) {
       this.logger.log(`Balance notifications delivery job finished
       processed: ${processed}
-      published: ${published}
-      retryable: ${retryable}
-      failed: ${failed}`);
+      published: ${deliveryStats.published}
+      retryable: ${deliveryStats.retryable}
+      failed: ${deliveryStats.failed}`);
     }
   }
 
@@ -179,24 +180,30 @@ export class BalanceEventsService {
     notification: ClaimedBalanceNotification,
     payloadOverride?: NotificationPayload,
   ): Promise<DeliveryAttemptResult> {
+    const payload = payloadOverride
+      ? payloadOverride
+      : this.buildNotificationPayloadFromStoredEvent(notification);
+
     try {
-      const payload = payloadOverride
-        ? payloadOverride
-        : this.buildNotificationPayloadFromStoredEvent(notification);
-      await this.notificationsService.sendNotification(payload, true);
-      await this.balanceNotificationsRepository.markPublished(
+      const deliveryResult = await this.notificationsService.sendNotification(
+        payload,
+        true,
+      );
+      if (deliveryResult === 'published') {
+        await this.balanceNotificationsRepository.markPublished(
+          notification.notificationId,
+        );
+        return 'published';
+      }
+
+      await this.balanceNotificationsRepository.markPublishFailed(
         notification.notificationId,
       );
-      return 'published';
+      return 'retryable';
     } catch (error) {
       await this.balanceNotificationsRepository.markPublishFailed(
         notification.notificationId,
       );
-
-      if (NotificationError.isRetryableDeliveryError(error)) {
-        return 'retryable';
-      }
-
       throw error;
     }
   }
