@@ -8,6 +8,7 @@ import {
   BALANCE_EVENTS_STALE_LOCK_RELEASE_CRON_PATTERN,
 } from './balance-events.constants';
 import { KAFKA_BALANCE_EVENTS_TOPIC } from '@app/balance/events';
+import { getErrorMessage } from '@app/utils';
 import { BalanceEventsOutboxRepository } from './balance-events-outbox.repository';
 import { BalanceEventsService } from './balance-events.service';
 import { BalanceEventsOutbox } from './entities';
@@ -27,7 +28,13 @@ export class BalanceEventsPublisherService implements OnModuleInit {
   ) {}
 
   async onModuleInit() {
+    this.logger.log(
+      'Connecting Kafka balance-events producer client=user-service-balance-events',
+    );
     await this.kafkaClient.connect();
+    this.logger.log(
+      'Kafka balance-events producer connected client=user-service-balance-events',
+    );
   }
 
   @Cron(BALANCE_EVENTS_PUBLISHER_CRON_PATTERN, { timeZone: 'Europe/Moscow' })
@@ -54,6 +61,9 @@ export class BalanceEventsPublisherService implements OnModuleInit {
         if (!outboxBatch.length) {
           break;
         }
+        this.logger.log(
+          `Claimed balance-events outbox batch claimed=${outboxBatch.length}`,
+        );
 
         const publishResults = await Promise.allSettled(
           outboxBatch.map((outboxEvent) =>
@@ -62,7 +72,7 @@ export class BalanceEventsPublisherService implements OnModuleInit {
                 outboxEvent.id,
               );
               this.logger.warn(
-                `Failed to publish outbox event id=${outboxEvent.id} type=${outboxEvent.eventType}: ${this.getErrorMessage(error)}`,
+                `Failed to publish outbox event id=${outboxEvent.id} type=${outboxEvent.eventType} topic=${KAFKA_BALANCE_EVENTS_TOPIC} key=${outboxEvent.aggregateId}: ${getErrorMessage(error)}`,
               );
               throw error;
             }),
@@ -122,9 +132,5 @@ export class BalanceEventsPublisherService implements OnModuleInit {
       }),
     );
     await this.balanceEventsOutboxRepository.markPublished(outboxEvent.id);
-  }
-
-  private getErrorMessage(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
   }
 }

@@ -3,3 +3,4 @@ export {
   getKafkaContextMetadata,
   type KafkaContextMetadata,
 } from './kafka';
+export { getErrorMessage } from './errors';
