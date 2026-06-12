@@ -16,6 +16,8 @@ Pet project with creating web app in NestJS.
 * Minio
 * Redis
 * BullMQ
+* Kafka
+* Socket.io
 
 ### Setup
 To setup this project you need to create .env file in project root with contents of .env.example file and fill it with your configuration.
@@ -24,9 +26,11 @@ Then install npm packages with `npm ci`.
 
 ### Usage
 
-To run PostgreSQL database use `docker compose up -d`.
+To run related services use `docker compose up -d`.
 
-To run project use `npm run start:dev`.
+To run user-service `npm run start:dev:user`.
+
+To run notification-service `npm run start:dev:notification`.
 
 To run tests use `npm run test:e2e`.
 
