@@ -4,6 +4,7 @@ import {
   WebSocketGateway,
   WebSocketServer,
 } from '@nestjs/websockets';
+import { Logger } from '@nestjs/common';
 import { Namespace } from 'socket.io';
 import { createJwtAuthMiddleware } from '../common/middlewares/jwt-auth.middleware';
 import { JwtService } from '@nestjs/jwt';
@@ -15,6 +16,8 @@ import { NotificationError } from './errors/notification.error';
 export class NotificationsGateway
   implements OnGatewayInit, OnGatewayConnection
 {
+  private readonly logger = new Logger(NotificationsGateway.name);
+
   constructor(private readonly jwtService: JwtService) {}
 
   @WebSocketServer()
@@ -28,7 +31,7 @@ export class NotificationsGateway
     const userId = client.data.user.id;
     const room = this.getRoomName(userId);
     await client.join(room);
-    console.log('connect', room);
+    this.logger.log(`Socket client connected room=${room}`);
   }
 
   async send(payload: NotificationPayload, requireAck = false): Promise<void> {
@@ -73,7 +76,7 @@ export class NotificationsGateway
   testNotification(userId: string) {
     const room = this.getRoomName(userId);
     this.server.to(room).emit('test', 'Hi!');
-    console.log('sent', room);
+    this.logger.log(`Test notification sent room=${room}`);
   }
 
   private getRoomName(userId: string) {

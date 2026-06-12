@@ -1,6 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ConfigService } from '@nestjs/config';
+import { Logger } from '@nestjs/common';
 import { EnvironmentVariables } from 'apps/user-service/src/env';
 import {
   createKafkaClientOptions,
@@ -9,6 +10,7 @@ import {
 import { MicroserviceOptions } from '@nestjs/microservices';
 
 async function bootstrap() {
+  const logger = new Logger('NotificationServiceBootstrap');
   const app = await NestFactory.create(AppModule);
 
   const configService = app.get(ConfigService<EnvironmentVariables, true>);
@@ -34,8 +36,15 @@ async function bootstrap() {
     }),
   });
 
+  logger.log(
+    `Starting notification-service kafkaHost=${kafkaHost} kafkaPort=${kafkaPort} consumerGroupId=${clientId}`,
+  );
   await app.startAllMicroservices();
-  await app.listen(process.env.NOTIFICATION_SERVICE_APP_PORT ?? 3001);
+  logger.log(`Notification Kafka microservice started groupId=${clientId}`);
+
+  const httpPort = process.env.NOTIFICATION_SERVICE_APP_PORT ?? 3001;
+  await app.listen(httpPort);
+  logger.log(`Notification HTTP server started port=${httpPort}`);
 }
 
 void bootstrap();
