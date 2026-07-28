@@ -1,11 +1,11 @@
-services: 
-  db: 
+services:
+  db:
     image: postgres:18-trixie
     restart: always
     container_name: roadmap-homework-db
     ports:
       - "${POSTGRES_PORT}:5432"
-    volumes: 
+    volumes:
       - postgres_data:/var/lib/postgresql
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
@@ -23,16 +23,15 @@ services:
     volumes:
       - minio_storage:/data
     environment:
-       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
 
   create-minio-buckets:
     image: minio/mc
     depends_on:
       - minio
     restart: "no"
-    entrypoint: 
-      /bin/sh -c "
+    entrypoint: /bin/sh -c "
       set -e;
       sleep 5;
       /usr/bin/mc alias set dockerminio http://minio:9000 ${MINIO_ROOT_USER} ${MINIO_ROOT_PASSWORD};
@@ -47,12 +46,81 @@ services:
       --requirepass ${REDIS_PASSWORD}
       --appendonly yes
       --save 60 1000
-    volumes: 
+    volumes:
       - redis_data:/data
     ports:
       - "${REDIS_PORT}:6379"
+
+  kafka:
+    image: confluentinc/cp-kafka:7.4.0
+    restart: always
+    container_name: roadmap-homework-kafka
+    hostname: kafka
+    ports:
+      - "${KAFKA_PORT}:9092"
+    volumes:
+    - kafka_data:/var/lib/kafka/data
+    environment:
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_NODE_ID: 1
+      KAFKA_LISTENERS: EXTERNAL://0.0.0.0:9092,INTERNAL://0.0.0.0:29092,CONTROLLER://0.0.0.0:29093
+      KAFKA_ADVERTISED_LISTENERS: EXTERNAL://localhost:9092,INTERNAL://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: EXTERNAL:PLAINTEXT,INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+
+      # кворум контроллеров. Один узел — один голос
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+
+      # обычные параметры
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+
+      CLUSTER_ID: "q1Sh-9_ISia_zwGINzRvyQ"
+
+  # админка для того, чтобы можно было посмотреть на UI Kafka
+  # Будет октрываться по адресу http://localhost:8080/ui/clusters/local/broker
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    restart: always
+    container_name: roadmap-homework-kafka-ui
+    depends_on: [kafka]
+    ports: 
+      - "8080:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+
+  mongo:
+    image: mongo:8.3.2
+    restart: always
+    container_name: roadmap-homework-mongo
+    ports: 
+      - "${MONGO_PORT}:27017"
+    volumes:
+      - mongo_data:/data/db
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD}
+      # fix of mongo icompatibility with linux 6.19+ kernel versions
+      GLIBC_TUNABLES: glibc.pthread.rseq=1
+
+  mongo-express:
+    image: mongo-express
+    restart: always
+    container_name: roadmap-homework-mongo-express
+    depends_on: [mongo]
+    ports:
+      - 8081:8081
+    environment:
+      ME_CONFIG_MONGODB_URL: mongodb://${MONGO_ROOT_USERNAME}:${MONGO_ROOT_PASSWORD}@mongo:27017/
+      ME_CONFIG_BASICAUTH: "false"
 
 volumes:
   minio_storage:
   postgres_data:
   redis_data:
+  kafka_data:
+  mongo_data:

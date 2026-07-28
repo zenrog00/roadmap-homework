@@ -20,11 +20,46 @@
     "forceConsistentCasingInFileNames": true,
     "noImplicitAny": false,
     "strictBindCallApply": false,
-    "noFallthroughCasesInSwitch": false
+    "noFallthroughCasesInSwitch": false,
+    "paths": {
+      "@app/auth": [
+        "libs/auth/src"
+      ],
+      "@app/auth/*": [
+        "libs/auth/src/*"
+      ],
+      "@app/balance": [
+        "libs/balance/src"
+      ],
+      "@app/balance/*": [
+        "libs/balance/src/*"
+      ],
+      "@app/env": [
+        "libs/env/src"
+      ],
+      "@app/env/*": [
+        "libs/env/src/*"
+      ],
+      "@app/utils": [
+        "libs/utils/src"
+      ],
+      "@app/utils/*": [
+        "libs/utils/src/*"
+      ],
+      "apps/notification-service/src/*": [
+        "apps/notification-service/src/*"
+      ],
+      "apps/user-service/src/*": [
+        "apps/user-service/src/*"
+      ]
+    }
   },
   "include": [
-    "src/**/*.ts",
-    "test/**/*.ts",
-    "test/utils/setup/global.d.ts" 
+    "apps/**/*.ts",
+    "libs/**/*.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "dist"
   ]
 }
